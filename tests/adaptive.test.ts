@@ -4,7 +4,8 @@ import { handleCoach } from '@/lib/coach-handler';
 import { readVisionConfig } from '@/lib/config';
 import type { AdaptiveOutput, ResultMode } from '@/lib/contracts';
 import { DEFAULT_CONTENT } from '@/lib/retrieval';
-import { buildSessionCard, historyFor, practiceItems, type Turn } from '@/lib/session';
+import { actionOf, buildSessionCard, historyFor, practiceItems, type Turn } from '@/lib/session';
+import { buildAdaptivePrompt } from '@/lib/vision/prompt';
 import { fixtureProvider } from '@/lib/vision/fixture';
 import type { AdaptiveInput, VisionProvider } from '@/lib/vision/provider';
 import { makeLiveRequest, makePng } from './helpers';
@@ -37,6 +38,23 @@ describe('adaptive coaching', () => {
     expect(await run({ ...ok, evidenceLabels: ['Something else'] })).toMatchObject({ kind: 'adaptive' });
     // an iOS step id cannot be used for a Windows screen
     expect(await run({ ...ok, candidateStepId: 'text-size-02-open-text-size' })).toMatchObject({ kind: 'adaptive' });
+  });
+  it('a curated step needs screenshot evidence and a consistent next_action status', async () => {
+    const ok = { ...base, screenStateId: 'win-accessibility', evidenceLabels: ['Text size'], match: 'clear' as const, candidateStepId: 'win-text-size-02-open-text-size' };
+    const noImage = await runAdaptive({ platform: 'auto', question: 'bigger text', history: [], }, { provider: prov(ok), allowDraftSteps: false, content: verified });
+    expect(noImage.kind).toBe('adaptive');
+    expect(await run({ ...ok, status: 'needs_clarification', clarifyingQuestion: 'q?' })).toMatchObject({ kind: 'adaptive' });
+    expect(await run({ ...ok, status: 'looks_complete' })).toMatchObject({ kind: 'adaptive' });
+    expect(await run({ ...ok, match: 'ambiguous' })).toMatchObject({ kind: 'adaptive' });
+  });
+  it('the ORIGINAL goal reaches the model on every follow-up, next to the latest message and history', async () => {
+    const seen: AdaptiveInput[] = [];
+    await runAdaptive({ platform: 'auto', question: 'I could not do that step', goal: 'connect to home Wi-Fi', history: [{ action: 'Click Wi-Fi', status: 'unsure' }], image }, { provider: prov(base, 'gemini', seen), allowDraftSteps: false, content: verified });
+    expect(seen[0]).toMatchObject({ goal: 'connect to home Wi-Fi', question: 'I could not do that step' });
+    await runAdaptive({ platform: 'auto', question: 'first ask', history: [], image }, { provider: prov(base, 'gemini', seen), allowDraftSteps: false, content: verified });
+    expect(seen[1]!.goal).toBe('first ask');
+    expect(buildAdaptivePrompt(seen[0]!)).toContain('connect to home Wi-Fi');
+    expect(await runAdaptive({ platform: 'auto', question: 'ok', goal: 'what is my bank password', history: [], image }, { provider: prov(base), allowDraftSteps: false, content: verified })).toMatchObject({ kind: 'stop' });
   });
   it('risk always wins: decision flags, sensitive screens, and cannot_help_safely all become a static stop', async () => {
     expect(await run({ ...base, riskFlags: ['payment'] })).toMatchObject({ kind: 'stop', reasonCode: 'risk_detected' });
@@ -138,6 +156,18 @@ describe('session history, practice and skill card', () => {
     expect(c.confirmed[1]!.origin).toBe('verified');
     expect(c.anyAi).toBe(true);
     expect(c.sources).toHaveLength(1);
+  });
+  it('a sample-mode or draft guide is never labelled verified; a live verified step is', () => {
+    const g = turn(1, 'Click X', 'done', 'guide');
+    const live = actionOf(g.result);
+    expect(live?.origin).toBe('verified');
+    expect(actionOf({ ...(g.result as object), mode: 'fixture' } as Turn['result'])?.origin).toBe('draft');
+    expect(actionOf({ ...(g.result as object), stepVerified: false } as Turn['result'])?.origin).toBe('draft');
+  });
+  it('repeated instructions appear once, and a later confirmation moves it to confirmed', () => {
+    const c = buildSessionCard({ turns: [turn(1, 'Click  "Wi-Fi".', 'pending'), turn(2, 'click wi-fi', 'done'), turn(3, 'Click Next', 'pending')], title: 't', platform: 'windows', platformLabel: 'w', assistance: 'a', date: 'd', tips: [] });
+    expect(c.confirmed.map((i) => i.text)).toEqual(['Click  "Wi-Fi".']);
+    expect(c.suggested.map((i) => i.text)).toEqual(['Click Next']);
   });
   it('practice uses only steps the user confirmed doing', () => {
     expect(practiceItems([turn(1, 'Click A', 'done'), turn(2, 'Click B', 'pending')]).map((p) => p.answer)).toEqual(['Click A']);

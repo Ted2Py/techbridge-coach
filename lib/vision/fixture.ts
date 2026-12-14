@@ -56,7 +56,7 @@ export const fixtureProvider: VisionProvider = {
 fixtureProvider.adaptive = async (input) => {
   const sc = input.sampleId ? (SCENARIOS as Record<string, Scenario | undefined>)[input.sampleId] : undefined;
   if (!sc) throw new Error('Fixture provider only recognizes the labeled sample scenarios.');
-  const pref = matchSkill(input.question, sc.platform === 'ios' ? 'ios' : 'windows');
+  const pref = matchSkill(input.goal || input.question, sc.platform === 'ios' ? 'ios' : 'windows');
   const step = sc.state ? input.candidates.find((c) => c.screenStateId === sc.state && (!pref || c.taskId === pref)) : undefined;
   const supportedNoStep = sc.kind === 'supported' && !step;
   return {

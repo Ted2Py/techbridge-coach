@@ -41,7 +41,7 @@ await shot('2-workspace-verified');
 await ask('I want to get on the internet at home', 'wifi-flyout.png');
 await shot('3-workspace-adaptive');
 await page.getByRole('button', { name: 'I did it' }).click();
-await attach('wifi-flyout.png', 'Send this screenshot');
+await attach('wifi-networks.png', 'Send this screenshot');
 await page.locator('text=Steps so far').waitFor();
 await page.getByRole('button', { name: 'Show me a hint' }).waitFor({ timeout: 60000 });
 await shot('4-workspace-second-step');
@@ -62,6 +62,11 @@ await shot('6-confirm');
 await page.getByRole('button', { name: 'Make the take-home skill card' }).click();
 await page.getByLabel(/First name/).fill('Rose');
 await shot('7-skill-card');
+log.cardText = await page.locator('#skill-card').innerText();
+await page.emulateMedia({ media: 'print' });
+await page.pdf({ path: 'docs/screenshots/.print-check.pdf', format: 'Letter' });
+await page.screenshot({ path: 'docs/screenshots/gate-c-9-skill-card-print-view.png' });
+await page.emulateMedia({ media: 'screen' });
 
 // D) suspicious content
 await ask('Is this okay to click?', 'fake-popup.png');

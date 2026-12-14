@@ -6,10 +6,13 @@ import type { CoachResult, HistoryItem, Platform } from './contracts';
 export type Mark = 'pending' | 'done' | 'skipped' | 'unsure';
 export type Turn = { id: number; ask: string; result: CoachResult; mark: Mark; hasShot: boolean };
 
+/** verified = curated AND human-verified AND live; draft = curated but unverified or sample-mode simulation; ai = model-written. */
+export type Origin = 'verified' | 'draft' | 'ai';
+
 /** A normalized "thing to do" taken from a result, whether verified-curated or AI-written. */
 export type Action = {
   text: string; whereToLook: string | null; why: string | null; hint: string | null;
-  origin: 'verified' | 'ai';
+  origin: Origin;
   source?: { title: string; url: string; reviewed: boolean };
 };
 
@@ -22,7 +25,7 @@ export function actionOf(r: CoachResult, content: Content = DEFAULT_CONTENT): Ac
       whereToLook: step ? hintFor(step, 2) : null,
       why: null,
       hint: step ? hintFor(step, 1) : null,
-      origin: 'verified',
+      origin: r.stepVerified && r.mode !== 'fixture' && step?.status === 'verified' ? 'verified' : 'draft',
       source: src ? { title: src.title, url: src.url, reviewed: src.reviewedDate !== null } : { title: r.source.title, url: r.source.url, reviewed: r.source.reviewedDate !== null },
     };
   }
@@ -41,12 +44,13 @@ export function historyFor(turns: Turn[]): HistoryItem[] {
     .map((x) => ({ action: x.a.text.slice(0, 260), status: x.mark === 'done' ? 'done' as const : x.mark === 'skipped' ? 'skipped' as const : 'unsure' as const }));
 }
 
-export type CardItem = { n: number; text: string; whereToLook: string | null; why: string | null; origin: 'verified' | 'ai'; confirmed: boolean };
+export type CardItem = { n: number; text: string; whereToLook: string | null; why: string | null; origin: Origin; confirmed: boolean };
 export type SessionCard = {
   title: string; platformLabel: string; date: string; learnerName?: string;
   confirmed: CardItem[]; suggested: CardItem[];
   sources: { title: string; url: string; reviewed: boolean }[];
   anyAi: boolean;
+  anyDraft: boolean;
   assistance: string;
   tips: string[];
 };
@@ -55,21 +59,23 @@ export type SessionCard = {
 export function buildSessionCard(a: {
   turns: Turn[]; title: string; platform: Platform; platformLabel: string; assistance: string; date: string; learnerName?: string; tips: string[];
 }): SessionCard {
-  const items: CardItem[] = [];
+  const items: (CardItem & { key: string })[] = [];
   const sources = new Map<string, { title: string; url: string; reviewed: boolean }>();
   for (const t of a.turns) {
     const act = actionOf(t.result);
     if (!act) continue;
     if (t.mark === 'skipped' || t.mark === 'unsure') continue; // tried and did not work: not on the card
-    if (items.some((i) => i.text === act.text)) continue;
-    items.push({ n: 0, text: act.text, whereToLook: act.whereToLook, why: act.why, origin: act.origin, confirmed: t.mark === 'done' });
+    const key = act.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const dup = items.find((i) => i.key === key);
+    if (dup) { if (t.mark === 'done') dup.confirmed = true; continue; } // same instruction shown again: one line; confirmed if the user ever confirmed it
+    items.push({ n: 0, key, text: act.text, whereToLook: act.whereToLook, why: act.why, origin: act.origin, confirmed: t.mark === 'done' });
     if (act.source) sources.set(act.source.url, act.source);
   }
-  const number = (xs: CardItem[]) => xs.map((x, i) => ({ ...x, n: i + 1 }));
+  const number = (xs: (CardItem & { key: string })[]): CardItem[] => xs.map((x, i) => ({ n: i + 1, text: x.text, whereToLook: x.whereToLook, why: x.why, origin: x.origin, confirmed: x.confirmed }));
   return {
     title: a.title.slice(0, 120), platformLabel: a.platformLabel, date: a.date, learnerName: a.learnerName?.trim().slice(0, 30) || undefined,
     confirmed: number(items.filter((i) => i.confirmed)), suggested: number(items.filter((i) => !i.confirmed)),
-    sources: [...sources.values()], anyAi: items.some((i) => i.origin === 'ai'), assistance: a.assistance, tips: a.tips,
+    sources: [...sources.values()], anyAi: items.some((i) => i.origin === 'ai'), anyDraft: items.some((i) => i.origin === 'draft'), assistance: a.assistance, tips: a.tips,
   };
 }
 

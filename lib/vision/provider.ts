@@ -14,6 +14,8 @@ export type VisionInput = {
 export type AdaptiveInput = {
   platform: 'auto' | Platform;
   question: string;
+  /** Original learner goal for the whole session; `question` is the latest message. */
+  goal: string;
   history: { action: string; status: 'done' | 'skipped' | 'unsure' }[];
   image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
   /** Curated, usable steps the model MAY select (by id) when one directly serves the user's goal. */

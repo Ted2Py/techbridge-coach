@@ -116,6 +116,8 @@ export const PLATFORM_CHOICES = ['auto', ...PLATFORMS] as const;
 export const coachRequestSchema = z.object({
   platform: z.enum(PLATFORM_CHOICES),
   question: z.string().trim().min(1).max(500),
+  /** The learner's ORIGINAL goal (first question of the session). Sent with every follow-up. */
+  goal: z.string().trim().max(500).optional(),
   history: z.array(historyItemSchema).max(10),
   sampleId: z.enum(SAMPLE_IDS).optional(),
   consent: z.literal('true'),

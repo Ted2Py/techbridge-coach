@@ -1,3 +1,15 @@
+# Final corrections after ChatGPT review (2026-12-14)
+1. Original goal: `goal` (first question of the session) is sent with every request next to the latest message and history; screened for risk; used in the prompt.
+2. Labels: "Verified instruction" only for a live guide whose step AND source are verified. Sample-mode or draft steps show "Sample or draft instruction · not verified" (also on the card).
+3. A curated (verified) step is used only with real screenshot evidence (image, or a labelled sample in sample mode), `status = next_action` and `match = clear`; otherwise the AI-labelled adaptive text or a clarification is shown.
+4. Tests restored: axe on home, workspace, shield, confirm, card and stop screens; keyboard-only; 375px mobile overflow and touch targets (`e2e/accessibility.spec.ts`).
+5. Skill card: repeated instructions (case/punctuation-insensitive) appear once and move to "confirmed" if the user ever confirmed them. Prompt now forbids repeating a done step. Print emulation of the live card fits one Letter page. A paper print is still the student's check.
+6. Sensitive-information warning on the home screen (prominent), under the follow-up box, and in the Privacy Shield.
+7. Final screenshots: `docs/screenshots/gate-c-1..9` (live Gemini, synthetic screens; #9 is the print view).
+Regression: tsc, lint, build, Vitest and Playwright results are in the PR description.
+
+---
+
 # Handoff — Product revamp (2026-12-14), branch `gate-c/windows-gemini`
 
 **Status: the wizard is replaced by a natural-language coach with two paths. Everything below was run on the final code.**

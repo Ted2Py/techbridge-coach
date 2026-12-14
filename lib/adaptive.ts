@@ -17,6 +17,8 @@ import type { VisionProvider } from './vision/provider';
 export type AdaptiveCoachInput = {
   platform: 'auto' | Platform;
   question: string;
+  /** Original session goal; defaults to the question. */
+  goal?: string;
   history: HistoryItem[];
   image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
   sampleId?: string;
@@ -39,7 +41,8 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   const platHint = input.platform === 'auto' ? undefined : input.platform;
 
   // 1. Typed text (question + history) is screened before any model sees it.
-  if (screenText(input.question).risky) return stop(mode, 'precheck_text', platHint, content);
+  const goal = input.goal?.trim() || input.question;
+  if (screenText(input.question).risky || screenText(goal).risky) return stop(mode, 'precheck_text', platHint, content);
   if (input.history.some((h) => screenText(h.action).risky)) return stop(mode, 'precheck_history', platHint, content);
   if (!provider.adaptive) return clarify(mode, 'adaptive_unavailable', 'This analysis mode cannot answer open questions.');
 
@@ -55,7 +58,7 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   const timer = setTimeout(() => ctl.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
     raw = await Promise.race([
-      provider.adaptive({ platform: input.platform, question: input.question, history: input.history, image: input.image, candidates, sampleId: input.sampleId, signal: ctl.signal }),
+      provider.adaptive({ platform: input.platform, question: input.question, goal, history: input.history, image: input.image, candidates, sampleId: input.sampleId, signal: ctl.signal }),
       new Promise<never>((_, rej) => ctl.signal.addEventListener('abort', () => rej(new Error('timeout')))),
     ]);
   } catch {
@@ -81,7 +84,10 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   }
 
   // 5. VERIFIED PATH: the model proposed a curated step. The unchanged final gate decides, using the model's own report.
-  if (d.candidateStepId && platform) {
+  // Screen-specific verified text needs REAL evidence: a screenshot (or a labelled sample in sample mode) and a model status
+  // that agrees it is giving a next action. Otherwise the curated step is not used.
+  const hasEvidence = !!input.image || (mode === 'fixture' && !!input.sampleId);
+  if (d.candidateStepId && platform && hasEvidence && d.status === 'next_action' && d.match === 'clear') {
     const step = candidates.find((s) => s.id === d.candidateStepId && s.platform === platform);
     if (step) {
       const decision: ModelDecision = {

@@ -22,12 +22,15 @@ const Icon = {
 /** The one prominent next action, with where to look, why, and an optional hint. */
 export function ActionCard({ action, showHint, onHint }: { action: Action; showHint: boolean; onHint: () => void }) {
   const verified = action.origin === 'verified';
+  const draft = action.origin === 'draft';
   return (
     <section aria-labelledby="next-h" className="surface space-y-5 p-6 sm:p-8">
       <div className="flex flex-wrap items-center gap-2">
         {verified
           ? <span className="chip bg-brand-soft text-brand-dark">{Icon.check} Verified instruction · checked on a real device</span>
-          : <span className="chip bg-note-soft text-note">{Icon.spark} AI-generated guidance · not independently verified</span>}
+          : draft
+            ? <span className="chip bg-note-soft text-note">{Icon.spark} Sample or draft instruction · not verified</span>
+            : <span className="chip bg-note-soft text-note">{Icon.spark} AI-generated guidance · not independently verified</span>}
       </div>
       <div>
         <h2 id="next-h" className="text-sm font-bold uppercase tracking-wide text-muted">Your next step</h2>
@@ -38,10 +41,10 @@ export function ActionCard({ action, showHint, onHint }: { action: Action; showH
       {action.hint && (showHint
         ? <p role="status" className="rounded-xl bg-brand-soft p-4 text-lg"><span className="font-bold">Hint: </span>{action.hint}</p>
         : <button type="button" className="btn" onClick={onHint}>Show me a hint</button>)}
-      {verified && action.source && (
+      {(verified || draft) && action.source && (
         <p className="text-sm text-muted">Source: <a className="inline-block py-1 font-bold text-brand-dark underline" href={action.source.url} target="_blank" rel="noopener noreferrer">{action.source.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
       )}
-      {!verified && <p className="text-sm text-muted">Compare this with your real screen before you click. If it does not match, say so below.</p>}
+      {!verified && <p className="text-sm text-muted">{draft ? 'This instruction has not been checked on a real device. ' : ''}Compare this with your real screen before you click. If it does not match, say so below.</p>}
     </section>
   );
 }

@@ -46,7 +46,7 @@ export async function chooseSampleAndAnalyze(page: Page, sampleLabel: string) {
   await page.getByRole('button', { name: /Create sanitized preview/ }).click();
   await page.getByLabel(/I have permission/).check();
   await page.getByLabel(/shows no passwords/).check();
-  await page.getByRole('button', { name: 'Use this screenshot' }).click();
+  await page.getByRole('button', { name: /Use this screenshot|Send this screenshot/ }).click();
 }
 
 /** RGB of one pixel in the previewed (sanitized) image, with normalized coords. */
@@ -80,3 +80,13 @@ export async function createPreview(page: Page) {
   if (ms > 2000) console.log(`note: preview took ${ms} ms`);
 }
 
+
+/** Finish the session: finish → practice (no hints) → confirm. */
+export async function finishToConfirm(page: Page) {
+  await page.getByRole('button', { name: 'Finish session' }).click();
+  for (let i = 0; i < 6; i++) {
+    const done = page.getByRole('button', { name: /Learner finished this step|Finished: learner completed/ });
+    if (!(await done.isVisible())) break;
+    await done.click();
+  }
+}

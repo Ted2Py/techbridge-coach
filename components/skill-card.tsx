@@ -9,7 +9,7 @@ export function SkillCardView({ card, name, onName }: { card: SessionCard; name:
       <p className="text-xl"><span className="font-bold">{i.n}.</span> {i.text}</p>
       {i.whereToLook && <p className="mt-1 text-base text-muted">Where to look: {i.whereToLook}</p>}
       {i.why && <p className="text-base text-muted">Why: {i.why}</p>}
-      <p className="mt-1 text-sm font-bold text-muted">{i.origin === 'verified' ? 'Verified instruction' : 'AI-generated, not independently verified'}</p>
+      <p className="mt-1 text-sm font-bold text-muted">{i.origin === 'verified' ? 'Verified instruction' : i.origin === 'draft' ? 'Draft or sample, not verified' : 'AI-generated, not independently verified'}</p>
     </li>
   );
   return (
@@ -40,7 +40,7 @@ export function SkillCardView({ card, name, onName }: { card: SessionCard; name:
           <ol className="mt-2 space-y-3">{card.suggested.map(row)}</ol>
         </>)}
 
-        {card.anyAi && <p className="mt-5 rounded-xl border-2 border-note bg-note-soft p-3 font-bold text-note">Some steps were written by AI and have not been independently verified.</p>}
+        {(card.anyAi || card.anyDraft) && <p className="mt-5 rounded-xl border-2 border-note bg-note-soft p-3 font-bold text-note">Some steps are AI-written or unverified drafts. Check each against the real screen.</p>}
 
         <h4 className="mt-6 text-xl font-bold">Good to remember</h4>
         <ul className="mt-1 list-disc space-y-1 pl-6">{card.tips.map((t) => <li key={t}>{t}</li>)}</ul>

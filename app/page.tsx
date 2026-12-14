@@ -104,6 +104,7 @@ export default function Home() {
     const fd = new FormData();
     fd.set('platform', platform);
     fd.set('question', ask);
+    fd.set('goal', turnsNow[0]?.ask ?? ask);
     fd.set('history', JSON.stringify(historyFor(turnsNow)));
     fd.set('consent', 'true');
     if (useShot) {
@@ -217,6 +218,9 @@ export default function Home() {
               </div>
               {formError && <p role="alert" className="mt-3 text-stop">{formError}</p>}
             </form>
+            <p id="sensitive-note" className="mx-auto mt-4 max-w-2xl rounded-2xl border-2 border-note bg-note-soft px-4 py-3 text-left text-base">
+              <strong>Never type or show sensitive information.</strong> No passwords, codes, card or bank numbers, ID numbers, or private messages, in your question or in a screenshot. Cover anything private first. TechBridge will stop if it sees something like that.
+            </p>
 
             <div className="mt-6" role="group" aria-label="Ideas">
               <p className="text-muted">Not sure where to start? Try one of these:</p>
@@ -303,6 +307,7 @@ export default function Home() {
                   <label htmlFor="fu" className="sr-only">Ask a question or describe what you see</label>
                   <input id="fu" className="field min-w-0 flex-1 text-lg" maxLength={500} value={followup} onChange={(e) => setFollowup(e.target.value)} placeholder="Ask a question, or tell me what you see…" />
                   <button type="submit" className="btn" disabled={busy || !followup.trim()}>Send</button>
+                  <p className="basis-full text-sm text-muted">Do not type passwords, codes, or card or bank numbers here, and cover private details in any new screenshot.</p>
                 </form>
               )}
               {shot && last?.result.kind !== 'stop' && <p className="-mt-2 text-sm text-muted">Your current screenshot is sent again with each question.</p>}
