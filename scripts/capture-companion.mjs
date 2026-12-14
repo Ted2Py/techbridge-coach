@@ -1,0 +1,45 @@
+// Companion + spotlight screenshots with LIVE Gemini on a SYNTHETIC canvas "screen". The Document PiP window is replaced by a normal popup
+// (the real PiP window cannot be screenshotted by automation; scripts/pip-check.mjs verified the real API). Nothing real is captured.
+import { readFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+const url = process.env.APP_URL ?? 'http://localhost:3000';
+const img = (n) => 'data:image/png;base64,' + readFileSync(`public/demo/${n}.png`).toString('base64');
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+await page.addInitScript((first) => {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+  const g = c.getContext('2d'); const im = new Image();
+  const draw = (src) => { im.onload = () => g.drawImage(im, 0, 0, 1280, 720); im.src = src; };
+  draw(first); window.__setFrame = draw;
+  setInterval(() => { if (im.complete) g.drawImage(im, 0, 0, 1280, 720); }, 100);
+  navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(10);
+  window.documentPictureInPicture = { requestWindow: async (o) => window.open('', '_blank', `popup,width=${o.width},height=${o.height}`) };
+}, img('wifi-flyout'));
+await page.goto(url);
+await page.getByRole('textbox').first().fill('I want to get on the internet at home');
+await page.getByRole('button', { name: 'Share my screen' }).click();
+await page.getByRole('button', { name: /Create sanitized preview/ }).click();
+await page.getByLabel(/I have permission/).check();
+await page.getByLabel(/shows no passwords/).check();
+await page.getByRole('button', { name: 'Use this screenshot' }).click();
+await page.getByRole('button', { name: 'Get help' }).click();
+await page.locator('h2#next-h').waitFor({ timeout: 60000 });
+console.log('step 1:', await page.locator('#next-h + p').innerText(), '| box:', await page.getByTestId('spotlight-box').getAttribute('data-box').catch(() => 'none'));
+await page.screenshot({ path: 'docs/screenshots/gate-c-14-spotlight-main.png' });
+const popP = page.waitForEvent('popup');
+await page.getByRole('button', { name: 'Open floating companion' }).click();
+const pop = await popP;
+await pop.waitForSelector('[data-testid=companion]');
+await pop.screenshot({ path: 'docs/screenshots/gate-c-15-companion.png' });
+await page.evaluate((d) => window.__setFrame(d), img('wifi-networks'));
+await page.waitForTimeout(600);
+await pop.getByRole('button', { name: "I'm done" }).click();
+await pop.getByRole('button', { name: /Create sanitized preview/ }).click();
+await pop.getByLabel(/I have permission/).check();
+await pop.getByLabel(/shows no passwords/).check();
+await pop.screenshot({ path: 'docs/screenshots/gate-c-16-companion-privacy-review.png' });
+await pop.getByRole('button', { name: 'Send this screenshot' }).click();
+await pop.locator('#c-next').waitFor({ timeout: 60000 });
+console.log('step 2:', await pop.locator('#c-next + p').innerText());
+await pop.screenshot({ path: 'docs/screenshots/gate-c-17-companion-step2.png' });
+await browser.close();

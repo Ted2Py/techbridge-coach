@@ -173,3 +173,51 @@ describe('session history, practice and skill card', () => {
     expect(practiceItems([turn(1, 'Click A', 'done'), turn(2, 'Click B', 'pending')]).map((p) => p.answer)).toEqual(['Click A']);
   });
 });
+
+import { cleanTarget, overlapsMask, targetStyle } from '@/lib/spotlight';
+import { parseCommand } from '@/lib/voice';
+
+describe('visual spotlight (AI-estimated pointer)', () => {
+  const good = { box: [250, 500, 400, 700], label: 'Click here' };
+  it('accepts a sane box and rounds it', () => {
+    expect(cleanTarget({ box: [250.4, 500, 400, 700.6], label: ' Click   here ' })).toEqual({ box: [250, 500, 400, 701], label: 'Click here' });
+  });
+  it('drops out-of-bounds, mis-ordered, tiny, huge, non-numeric or risky boxes (no highlight beats a wrong one)', () => {
+    for (const box of [[-1, 0, 100, 100], [0, 0, 1001, 100], [400, 500, 250, 700], [250, 700, 400, 500], [250, 500, 255, 700], [0, 0, 1000, 800], [NaN, 0, 5, 5], ['a', 1, 2, 3], [1, 2, 3]]) {
+      expect(cleanTarget({ ...good, box }), JSON.stringify(box)).toBeUndefined();
+    }
+    expect(cleanTarget({ box: good.box, label: 'Enter your password' })).toBeUndefined();
+    expect(cleanTarget(null)).toBeUndefined();
+    expect(cleanTarget({ label: 'x' })).toBeUndefined();
+  });
+  it('positions as percentages of the image, independent of size', () => {
+    expect(targetStyle([250, 500, 400, 700])).toEqual({ left: '50%', top: '25%', width: '20%', height: '15%' });
+  });
+  it('detects overlap with covered areas', () => {
+    expect(overlapsMask([250, 500, 400, 700], [{ x: 0.55, y: 0.3, w: 0.1, h: 0.1 }])).toBe(true);
+    expect(overlapsMask([250, 500, 400, 700], [{ x: 0, y: 0, w: 0.2, h: 0.2 }])).toBe(false);
+  });
+  const tgt = { ...base, target: good };
+  it('is attached only for next_action WITH a real screenshot; never for unsure, clarification, stop, or text-only', async () => {
+    expect(await run(tgt)).toMatchObject({ kind: 'adaptive', target: { box: [250, 500, 400, 700] } });
+    expect(await run({ ...tgt, status: 'unsure' })).not.toHaveProperty('target');
+    expect(await run({ ...tgt, status: 'needs_clarification', clarifyingQuestion: 'q?' })).not.toHaveProperty('target');
+    expect(await run({ ...tgt, riskFlags: ['payment'] })).toMatchObject({ kind: 'stop' });
+    expect(await run({ ...tgt, riskFlags: ['payment'] })).not.toHaveProperty('target');
+    const textOnly = await runAdaptive({ platform: 'auto', question: 'help', history: [] }, { provider: prov(tgt), allowDraftSteps: false, content: verified });
+    expect(textOnly).not.toHaveProperty('target');
+    expect(await run({ ...tgt, target: { box: [900, 0, 100, 5], label: 'x' } })).not.toHaveProperty('target');
+    expect(await run({ ...tgt, target: null })).not.toHaveProperty('target');
+  });
+});
+
+describe('push-to-talk commands', () => {
+  it('maps simple commands and treats everything else as a question', () => {
+    expect(parseCommand("I'm done.")).toEqual({ type: 'done' });
+    expect(parseCommand('Done')).toEqual({ type: 'done' });
+    expect(parseCommand("I'm stuck")).toEqual({ type: 'stuck' });
+    expect(parseCommand('Repeat that please')).toEqual({ type: 'repeat' });
+    expect(parseCommand('Where is the print button?')).toEqual({ type: 'ask', text: 'Where is the print button?' });
+    expect(parseCommand('I am done with my lunch and want to know about email')).toMatchObject({ type: 'ask' });
+  });
+});

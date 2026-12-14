@@ -94,7 +94,11 @@ export type ModelDecision = z.infer<typeof modelDecisionSchema>;
 // ---------- Adaptive coaching (model writes the text; clearly labeled AI-generated, never "verified") ----------
 export const ADAPTIVE_STATUS = ['next_action', 'needs_clarification', 'looks_complete', 'cannot_help_safely', 'unsure'] as const;
 const t = (n: number) => z.string().max(n);
+/** Optional pointer at one element: box = [ymin, xmin, ymax, xmax] on a 0..1000 scale of the screenshot. Validated by lib/spotlight.ts. */
+export const targetSchema = z.object({ box: z.array(z.number()).length(4), label: t(60) });
+export type Target = { box: [number, number, number, number]; label: string };
 export const adaptiveOutputSchema = modelDecisionSchema.extend({
+  target: targetSchema.nullable().optional(),
   goalUnderstanding: t(240),
   screenSummary: t(240),
   status: z.enum(ADAPTIVE_STATUS),
@@ -184,6 +188,8 @@ export type CoachResult =
       goalUnderstanding?: string;
       screenSummary?: string;
       platform?: Platform;
+      /** AI-estimated location of the element to use, on the screenshot of THIS turn. Never present when unsure or stopped. */
+      target?: Target;
     }
   | {
       kind: 'adaptive';
@@ -201,6 +207,7 @@ export type CoachResult =
       clarifyingQuestion: string | null;
       progress: 'not_started' | 'in_progress' | 'looks_complete' | 'unclear';
       platform: Platform;
+      target?: Target;
     }
   | { kind: 'stop'; mode: ResultMode; reasonCode: string; reason: string; guidance: string[]; learnMore?: { title: string; url: string } }
   | { kind: 'clarify'; mode: ResultMode; reasonCode: string; message: string }

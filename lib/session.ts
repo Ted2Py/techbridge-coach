@@ -1,10 +1,13 @@
 import { DEFAULT_CONTENT, getSource, STEPS, type Content } from './retrieval';
 import { hintFor } from './skill';
 import type { CoachResult, HistoryItem, Platform } from './contracts';
+import type { Mask } from './redaction';
 
 /** One exchange in a coaching session. Status is what the USER reported, never what the screen or AI implied. */
 export type Mark = 'pending' | 'done' | 'skipped' | 'unsure';
-export type Turn = { id: number; ask: string; result: CoachResult; mark: Mark; hasShot: boolean };
+export type Turn = { id: number; ask: string; result: CoachResult; mark: Mark; hasShot: boolean;
+  /** The sanitized picture THIS answer was based on, and its covered areas (fractions 0..1). Used to draw the AI pointer on the right picture only. */
+  shotUrl?: string; masks?: Mask[] };
 
 /** verified = curated AND human-verified AND live; draft = curated but unverified or sample-mode simulation; ai = model-written. */
 export type Origin = 'verified' | 'draft' | 'ai';

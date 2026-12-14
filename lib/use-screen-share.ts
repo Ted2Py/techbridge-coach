@@ -14,10 +14,25 @@ export type ShareState = {
   stream: MediaStream | null;
   /** Plain-language note about the last start/stop/capture problem. Empty when all is well. */
   message: string;
-  start: () => Promise<boolean>;
+  start: (win?: Window) => Promise<boolean>;
   stop: (note?: string) => void;
-  grab: () => Promise<File | null>;
+  /** One still frame, or null (with `message` set). `unchanged`: looks the same as the previous frame. `targetChanged`: the user switched what is shared. */
+  grab: () => Promise<Frame | null>;
 };
+export type Frame = { file: File; unchanged: boolean; targetChanged: boolean };
+
+export const SELF_CAPTURE_MESSAGE = 'You are sharing TechBridge itself, so I cannot see the other program. Press "Stop sharing", then "Share my screen" again and choose the WINDOW of the program you are learning (not this page).';
+
+/** Tiny 24x14 grayscale fingerprint of a frame, for "did anything change since the last picture?" */
+function fingerprint(c: HTMLCanvasElement): number[] {
+  const s = document.createElement('canvas'); s.width = 24; s.height = 14;
+  const g = s.getContext('2d')!; g.drawImage(c, 0, 0, 24, 14);
+  const d = g.getImageData(0, 0, 24, 14).data; const out: number[] = [];
+  for (let i = 0; i < d.length; i += 4) out.push((d[i]! + d[i + 1]! + d[i + 2]!) / 3);
+  return out;
+}
+export const sameFingerprint = (a: number[] | null, b: number[]) => !!a && a.length === b.length && a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length < 1.5;
+
 
 export function describeShareError(e: unknown): string {
   const name = e instanceof DOMException ? e.name : '';
@@ -30,11 +45,17 @@ export function describeShareError(e: unknown): string {
 export function useScreenShare(): ShareState {
   const streamRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  /** Bumped by every stop(). A permission answer that arrives after a stop() belongs to a dead session and is discarded. */
+  const epoch = useRef(0);
+  const labelRef = useRef('');
+  const printRef = useRef<number[] | null>(null);
   const supported = useSyncExternalStore(() => () => undefined, () => typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function', () => false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [message, setMessage] = useState('');
 
   const stop = useCallback((note = '') => {
+    epoch.current += 1;
+    printRef.current = null;
     const s = streamRef.current;
     streamRef.current = null;
     s?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
@@ -44,19 +65,24 @@ export function useScreenShare(): ShareState {
   }, []);
 
   useEffect(() => () => {
+    epoch.current += 1;
     streamRef.current?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     streamRef.current = null;
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (win?: Window) => {
     setMessage('');
-    if (typeof navigator === 'undefined' || typeof navigator.mediaDevices?.getDisplayMedia !== 'function') {
+    const mine = epoch.current;
+    const md = (win ?? window).navigator.mediaDevices;
+    if (typeof md?.getDisplayMedia !== 'function') {
       setMessage('This browser cannot share its screen. Please use Chrome or Edge on a computer, or add a screenshot instead.');
       return false;
     }
     if (streamRef.current) return true;
     try {
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      // selfBrowserSurface:'exclude' hides this very tab from Chrome's picker so TechBridge cannot capture itself by accident.
+      const s = await md.getDisplayMedia({ video: true, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', preferCurrentTab: false } as DisplayMediaStreamOptions);
+      if (epoch.current !== mine) { s.getTracks().forEach((t) => t.stop()); return false; } // session ended while the permission dialog was open
       const track = s.getVideoTracks()[0];
       if (!track) { s.getTracks().forEach((t) => t.stop()); setMessage('No picture was shared. You can add a screenshot instead.'); return false; }
       track.onended = () => stop('Screen sharing has stopped. Press "Share my screen" to share again, or add a screenshot.');
@@ -64,6 +90,8 @@ export function useScreenShare(): ShareState {
       v.muted = true; v.playsInline = true; v.srcObject = s;
       await v.play().catch(() => undefined);
       await new Promise<void>((res) => { if (v.videoWidth > 0) res(); else { v.onloadeddata = () => res(); setTimeout(res, 2000); } });
+      if (epoch.current !== mine) { s.getTracks().forEach((t) => { t.onended = null; t.stop(); }); v.srcObject = null; return false; }
+      labelRef.current = track.label;
       streamRef.current = s; videoRef.current = v;
       setStream(s);
       return true;
@@ -73,7 +101,7 @@ export function useScreenShare(): ShareState {
     }
   }, [stop]);
 
-  const grab = useCallback(async (): Promise<File | null> => {
+  const grab = useCallback(async (): Promise<Frame | null> => {
     const s = streamRef.current, v = videoRef.current;
     const track = s?.getVideoTracks()[0];
     if (!s || !v || !track || track.readyState !== 'live') {
@@ -81,13 +109,19 @@ export function useScreenShare(): ShareState {
       return null;
     }
     if (!v.videoWidth || !v.videoHeight) { setMessage('The shared screen is not ready yet. Please try again in a moment.'); return null; }
+    if (/techbridge/i.test(track.label)) { setMessage(SELF_CAPTURE_MESSAGE); return null; }
     const c = document.createElement('canvas');
     c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d')!.drawImage(v, 0, 0);
     const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
     if (!blob) { setMessage('Could not take a picture of the screen. You can add a screenshot instead.'); return null; }
+    const fp = fingerprint(c);
+    const unchanged = sameFingerprint(printRef.current, fp);
+    printRef.current = fp;
+    const targetChanged = !!labelRef.current && track.label !== labelRef.current;
+    labelRef.current = track.label;
     setMessage('');
-    return new File([blob], 'shared-screen.png', { type: 'image/png' });
+    return { file: new File([blob], 'shared-screen.png', { type: 'image/png' }), unchanged, targetChanged };
   }, [stop]);
 
   return { supported, active: !!stream, stream, message, start, stop, grab };

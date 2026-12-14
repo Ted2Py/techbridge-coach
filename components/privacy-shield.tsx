@@ -26,7 +26,7 @@ export const SAMPLES: SampleInfo[] = [
 ];
 
 type Source = { el: CanvasImageSource; w: number; h: number };
-export type Sanitized = { blob: Blob; sampleId?: SampleId };
+export type Sanitized = { blob: Blob; sampleId?: SampleId; masks: Mask[] };
 
 const SAMPLE_SCALE = 1.8;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -273,7 +273,7 @@ export function PrivacyShield({
             <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-6 w-6" checked={noSensitive} onChange={(e) => setNoSensitive(e.target.checked)} />
               <span>The preview above shows no passwords, codes, payment details, private messages or personal identifiers.</span></label>
           </div>
-          <button type="button" className="btn btn-primary" disabled={!canAnalyze} onClick={() => onAnalyze({ blob: preview.blob, sampleId })}>
+          <button type="button" className="btn btn-primary" disabled={!canAnalyze} onClick={() => onAnalyze({ blob: preview.blob, sampleId, masks })}>
             {busy ? 'Working…' : actionLabel}
           </button>
           {sampleOnly && <p className="text-note">Sample mode cannot analyze uploaded screenshots. Choose a sample screen to continue.</p>}

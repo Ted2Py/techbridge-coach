@@ -71,6 +71,7 @@ export function buildAdaptivePrompt(i: AdaptiveInput): string {
     '- Give one action only. "whereToLook" says where on the screen (for example "top right corner", "left list"). "why" explains in one short sentence why this step helps.',
     '- "hint" is an optional easier-to-find clue (for example the icon\'s shape or colour), not the same words as the action.',
     '- Never assume earlier steps worked unless the screenshot shows it. Do not repeat a step marked [done]. If a step is marked [skipped] or [unsure], try a different, simpler way.',
+    '- POINTING: if (and only if) a screenshot is attached AND you can clearly see the ONE element the learner should use for your next action, set "target" to {"box": [ymin, xmin, ymax, xmax], "label": a 2-4 word caption such as "Click here"} with whole numbers from 0 to 1000 measured on the screenshot (0,0 = top-left, 1000,1000 = bottom-right), tight around that element. If you cannot clearly see it, or you are unsure, set "target" to null. Never guess a location. Never point at passwords, codes or text fields that need secrets.',
     '- If the screenshot is missing, unreadable, or does not show what is needed, use status "needs_clarification" and ask ONE short question in clarifyingQuestion (for example asking for a screenshot of a specific place). Do not guess.',
     '- If the screenshot suggests the goal is already achieved, use status "looks_complete" and progress "looks_complete" (this is only a guess from pixels).',
     '- If you are not confident, use status "unsure" and say what you can see.',

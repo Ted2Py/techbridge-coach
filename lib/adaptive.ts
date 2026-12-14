@@ -1,6 +1,7 @@
 import { adaptiveOutputSchema, type CoachResult, type HistoryItem, type ModelDecision, type Platform, type ResultMode, type Step } from './contracts';
 import { runCoach, DEFAULT_TIMEOUT_MS } from './coach';
 import { DEFAULT_CONTENT, getSource, sourceIsUsable, type Content } from './retrieval';
+import { cleanTarget } from './spotlight';
 import { decisionIsRisky, screenText, STOP_GUIDANCE } from './safety';
 import type { VisionProvider } from './vision/provider';
 
@@ -83,6 +84,9 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
     return clarify(mode, 'platform_mismatch', 'This screen does not look like the device you selected. Check the device choice and try again.');
   }
 
+  // The pointer is only meaningful with a real screenshot, a model that says it has a next action, and a sane box. Otherwise none.
+  const target = d.status === 'next_action' && !!input.image ? cleanTarget(d.target) : undefined;
+
   // 5. VERIFIED PATH: the model proposed a curated step. The unchanged final gate decides, using the model's own report.
   // Screen-specific verified text needs REAL evidence: a screenshot (or a labelled sample in sample mode) and a model status
   // that agrees it is giving a next action. Otherwise the curated step is not used.
@@ -97,7 +101,7 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
       const replay: VisionProvider = { name: provider.name, mode, model: provider.model, analyze: async () => decision };
       const r = await runCoach({ platform, goal: step.taskId, variant: step.variant, clarification: '', image: input.image, sampleId: input.sampleId }, { provider: replay, allowDraftSteps: deps.allowDraftSteps, content, timeoutMs: deps.timeoutMs });
       if (r.kind === 'stop') return r;
-      if (r.kind === 'guide') return { ...r, goalUnderstanding: d.goalUnderstanding, screenSummary: d.screenSummary, platform };
+      if (r.kind === 'guide') return { ...r, goalUnderstanding: d.goalUnderstanding, screenSummary: d.screenSummary, platform, ...(target ? { target } : {}) };
       // clarify/error from the gate: the curated step does not fit this screen, so fall through to adaptive coaching.
     }
   }
@@ -110,6 +114,6 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
     kind: 'adaptive', mode, aiGenerated: true, verified: false, status: d.status,
     goalUnderstanding: d.goalUnderstanding, screenSummary: d.screenSummary,
     nextAction: d.nextAction, whereToLook: d.whereToLook, why: d.why, hint: d.hint, clarifyingQuestion: d.clarifyingQuestion,
-    progress: d.progress, platform: platform ?? 'windows',
+    progress: d.progress, platform: platform ?? 'windows', ...(target ? { target } : {}),
   };
 }
