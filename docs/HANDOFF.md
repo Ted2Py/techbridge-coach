@@ -1,6 +1,91 @@
-# Handoff — Gate A (2026-12-13)
+# Handoff — Gate B (2026-12-13)
 
-*Prior gate handoffs are preserved below this one as they are added.*
+*Gate A's handoff is preserved unchanged below.*
+
+**Code commit under review:** `666fc2b` (GitHub, private: https://github.com/Ted2Py/techbridge-coach). Gate A was `f67782e`. A later docs-only commit adds this file.
+**Diff for review:** `git diff f67782e 666fc2b -- app components lib tests e2e scripts content` (the repo is private; the reviewer will need the diff or files pasted).
+
+## 1. Summary
+| Phase | Done | Not done |
+|---|---|---|
+| B1 hardening | Audit of 4 files (docs/AUDIT_B1.md, 10 findings, all fixed except noted residuals). Sample spoofing closed, host/origin rules, 30 s deadline, final guide gate, injection + contradiction tests, redaction tests in a real browser, exact-blob test | Real authentication (out of scope; documented as not auth) |
+| B2 Gemini | `GeminiVisionProvider` on `@google/genai` 3.9.0, structured JSON schema from the Zod contract, Zod still the real gate, tested with a fake client | **Never run against the real API. Blocked by config and by Google's age terms.** No latency or live outcome exists. |
+| B3 tasks | text-size, bold-text, brightness, dark-mode, flashlight (on/off) with 12 draft steps and 4 source records; contextual safety rules; mobile, keyboard, axe checks | **0 steps verified.** Device/iOS unknown. Screen-reader testing (NVDA/VoiceOver) |
+| B4 eval prep | 30 proposed synthetic cases (15/10/5; 9 dev / 21 final), A/B runner, metrics, manifest validator | Not frozen; images synthetic; zero runs |
+| B5 acceptance | Playwright + axe in Chrome, screenshots | Other browsers, real phones |
+
+## 2. Test results (run 2026-12-13, Windows 11, Node 24.19, Chrome)
+| Command | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm run lint` | pass, 0 warnings |
+| `npm test` | 7 files, **170 passed, 0 failed** |
+| `npm run build` | pass |
+| `npx playwright test` | **17 passed**, 2 skipped (screenshot capture, needs `SHOTS=1`; run separately and passed) |
+| `npm audit` | 0 vulnerabilities |
+| `npm run eval -- --split dev` | BLOCKED as designed (fixture provider) |
+| `npm run smoke` | BLOCKED as designed (no live provider) |
+
+Browser tests that matter most: 3200x1600 PNG downscaled to 1600x800 with two overlapping masks, pixels inside the union read black and pixels just outside keep their color; output JPEG has no EXIF and is under 2 MB (input had EXIF); an EXIF-rotated JPEG is rotated before masking; consent clears on mask add/remove, new upload and new sample; with the server mode mocked to `gemini` and the request intercepted, the posted body contains the exact previewed bytes and none of the original file's bytes and no sample label; axe finds no WCAG A/AA violations on goal, shield, guide, teach-back, stop, clarify screens; keyboard-only flow works; 375px width has no horizontal scroll and no touch target under 40px.
+
+Flakiness note: one redaction test timed out once under load because building the preview took several seconds; fixed the helper's wait and added a busy state, did not loosen assertions. The last two full runs passed.
+
+## 3. Live provider status: **BLOCKED, no live evidence**
+- No live request has been made to any provider. No model name, latency or response exists. Nothing in this repo is an SI result.
+- Google's terms (https://aistudio.google.com/docs/terms): 18+, and no apps likely accessed by under-18s. The student prefers Gemini; the student's confirmation covered the coding assistant, not this API. Gemini cannot run without `GEMINI_ACCESS_CONFIRMED=true`, a key and a model.
+- Alternatives: `local` provider (loopback OpenAI-compatible). No local model is installed; installing one needs approval.
+- When permitted: `npm run smoke -- --case norm-02` records exact model, latency and raw outcome for one non-personal synthetic image.
+
+## 4. Instruction content
+**Verified: 0. Draft: 12** (text-size 3, bold-text 2, brightness 2, dark-mode 2, flashlight 3). Sources: 4, none reviewed. Live providers cannot use drafts (code + tests). Checklist: docs/VERIFICATION_CHECKLIST.md.
+
+## 5. Evaluation dataset readiness
+Proposed, expected outcomes pre-written, not frozen, never run. Weak points: only ~9 distinct normal screens, all synthetic; needs real device captures; condition A needs human scoring; cannot run condition B until some steps are verified. See evaluation/README.md.
+
+## 6. Remaining risks and blockers
+1. **Provider eligibility** (blocks all live evidence and therefore rubric items on SI validation).
+2. **No device verification** (blocks live guides and condition B).
+3. Safety rules are regexes: evadable, unmeasured false-stop rate on real data.
+4. Fixture mode is a simulation; it demonstrates the pipeline, not recognition.
+5. Rate limit and host checks are not authentication; local use only. Never deploy live modes.
+6. Three-day schedule: live evaluation, pilot and video are at risk; decide 30 vs 15 cases.
+7. The tests were written by the same assistant as the code; they have not been mutation-checked.
+
+## 7. Screenshots (synthetic sample screens, sample mode)
+docs/screenshots/{desktop,mobile}-{1-goal,2-privacy-shield,3-guide,4-teach-back,5-safety-stop,6-clarify}.png
+
+## 8. Security and privacy checklist
+- [x] No secrets in repo; `.env.local` ignored; no `NEXT_PUBLIC_` variables; `.env.example` has placeholders only
+- [x] Original file never sent; only the flattened, re-encoded blob (browser test)
+- [x] Fixture mode receives no image; server rejects images in fixture mode
+- [x] Live providers refused on hosting platforms, non-loopback hosts, cross-origin and missing-Origin requests
+- [x] Endpoint, model name and key are server-side env only; no client override
+- [x] No analytics, storage, database or logging of images; object URLs revoked
+- [x] Source links come from the curated, host-allowlisted list
+- [ ] Provider retention/terms reviewed (no provider chosen)
+- [ ] Screen-reader pass
+- [ ] Real-device content verification
+
+## 9. Decisions needing the student
+D13 and D23 (provider), device/iOS, 30 vs 15 cases, committing synthetic eval images (docs/DECISIONS.md "Open questions").
+
+## 10. Questions for the independent reviewer
+1. Can any request shape produce a `guide` without passing `guideIneligibleReason`? (`lib/coach.ts`)
+2. Do the contextual rules in `lib/safety.ts` open a bypass that Gate A's broader rules closed?
+3. Is fixture-mode "label only" a sound way to prevent spoofing?
+4. Are the Host/Origin/Sec-Fetch rules in `lib/analyze-handler.ts` correct for localhost, and do they wrongly rely on header trust?
+5. Any problem in the A/B design (`lib/evaluation.ts`): leakage of expected answers, unfair baseline prompt?
+
+## 11. Recommended next steps
+1. Student reads `lib/coach.ts` and `lib/image.ts` and can explain them.
+2. Resolve provider eligibility with Team Leader; pick a permitted provider.
+3. Verify the 12 steps on a real iPhone; record dates.
+4. Capture real non-personal screenshots; extend normal cases; freeze the manifest.
+5. Run `smoke`, then `eval --split dev`, label condition A, then freeze and run `final`.
+
+---
+
+# Handoff — Gate A (2026-12-13) [ARCHIVED, superseded by Gate B above]
 
 **Code commit under review:** `f67782e` (`Gate A: vertical slice for the text-size task (sample mode)`). A later docs-only commit may add this file; run `git log` to see it.
 **Provider status:** fixture only. **No live model call has ever been made. No evaluation exists.** Step content is unverified draft.
