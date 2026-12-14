@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CoachResultView, ModeBadge } from '@/components/coach-result';
+import { CoachResultView, ModeBadge, type UiMode } from '@/components/coach-result';
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
 import { TeachBack } from '@/components/teach-back';
+import { buildAnalyzeForm } from '@/lib/client-form';
 import { ENABLED_TASKS, GOAL_IDS, GOAL_LABELS, LIMITS, type CoachResult, type GoalId } from '@/lib/contracts';
 
 type Phase = 'goal' | 'shield' | 'result' | 'teachback';
-type Mode = 'fixture' | 'live' | 'unavailable' | null;
+type Mode = UiMode;
 
 const STEPS: { id: Phase; label: string }[] = [
   { id: 'goal', label: 'Goal' }, { id: 'shield', label: 'Screenshot' }, { id: 'result', label: 'Coach' }, { id: 'teachback', label: 'Teach-back' },
@@ -16,6 +17,8 @@ const STEPS: { id: Phase; label: string }[] = [
 export default function Home() {
   const [phase, setPhase] = useState<Phase>('goal');
   const [goal, setGoal] = useState<GoalId>('text-size');
+  const [variant, setVariant] = useState<'on' | 'off'>('on');
+  const [stepCounts, setStepCounts] = useState<{ verified: number; draft: number } | null>(null);
   const [clarification, setClarification] = useState('');
   const [mode, setMode] = useState<Mode>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +31,7 @@ export default function Home() {
   const headingRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode }) => setMode(d.mode)).catch(() => setMode('unavailable'));
+    fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode; steps: { verified: number; draft: number } }) => { setMode(d.mode); setStepCounts(d.steps); }).catch(() => setMode('unavailable'));
   }, []);
 
   useEffect(() => { headingRef.current?.focus(); }, [phase]);
@@ -47,18 +50,19 @@ export default function Home() {
   async function analyze(s: Sanitized) {
     setBusy(true); setNotice('');
     setShotUrl(URL.createObjectURL(s.blob));
-    const fd = new FormData();
-    fd.set('goal', goal); fd.set('clarification', clarification); fd.set('consent', 'true');
-    if (s.sampleId) fd.set('sampleId', s.sampleId);
-    fd.set('image', new File([s.blob], 'screen.jpg', { type: 'image/jpeg' }));
+    const fd = buildAnalyzeForm({
+      mode: mode === 'fixture' || mode === 'local' || mode === 'gemini' ? mode : 'fixture',
+      goal, variant: goal === 'flashlight' ? variant : undefined, clarification, sampleId: s.sampleId, sanitized: s.blob,
+    });
+    const errMode = mode === 'local' || mode === 'gemini' ? mode : 'fixture';
     try {
       const res = await fetch('/api/analyze', { method: 'POST', body: fd });
       const data = (await res.json()) as CoachResult | { kind: 'invalid'; message: string };
-      const r: CoachResult = data.kind === 'invalid' ? { kind: 'error', mode: mode === 'live' ? 'live' : 'fixture', message: data.message } : data;
+      const r: CoachResult = data.kind === 'invalid' ? { kind: 'error', mode: errMode, message: data.message } : data;
       setResult(r);
       if (r.kind === 'guide') { setLastGuide(r); setStepsShown((n) => n + 1); }
     } catch {
-      setResult({ kind: 'error', mode: mode === 'live' ? 'live' : 'fixture', message: 'Could not reach the server. Check your connection and try again.' });
+      setResult({ kind: 'error', mode: errMode, message: 'Could not reach the server. Check your connection and try again.' });
     } finally { setBusy(false); setPhase('result'); }
   }
 
@@ -115,6 +119,16 @@ export default function Home() {
                 })}
               </div>
             </fieldset>
+            {goal === 'flashlight' && (
+              <fieldset className="card">
+                <legend className="px-1 font-bold">What should the flashlight do?</legend>
+                <div className="mt-1 flex gap-4">
+                  {(['on', 'off'] as const).map((v) => (
+                    <label key={v} className="flex min-h-12 items-center gap-2"><input type="radio" name="variant" className="h-5 w-5" checked={variant === v} onChange={() => setVariant(v)} /> Turn it {v}</label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div>
               <label htmlFor="clar" className="font-bold">Anything else to add? (optional)</label>
               <input id="clar" className="field mt-1" maxLength={LIMITS.maxClarificationChars} value={clarification} onChange={(e) => setClarification(e.target.value)} />
@@ -169,6 +183,7 @@ export default function Home() {
       </main>
 
       <footer className="mt-12 border-t border-line pt-4 text-sm text-muted">
+        {stepCounts && <p className="mb-1">Instruction content: {stepCounts.verified} verified on a device, {stepCounts.draft} draft.</p>}
         <p>Experimental student project. Not affiliated with or endorsed by Apple or any local program. Screenshots are processed in memory and are not stored by TechBridge. The analysis service you use has its own policies.</p>
       </footer>
     </div>

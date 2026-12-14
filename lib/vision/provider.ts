@@ -2,19 +2,27 @@ import type { GoalId, ResultMode, Step } from '../contracts';
 
 export type VisionInput = {
   goal: GoalId;
-  image: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
+  /** Required by live providers. Never present for the fixture provider (it simulates; it sees no pixels). */
+  image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
   candidates: Step[];
   /** Only meaningful to the fixture provider. Live providers must ignore it. */
   sampleId?: string;
   signal?: AbortSignal;
 };
 
+/** Output of the direct baseline condition used only in private evaluation (spec 7.1, condition A). */
+export type BaselineOutput = { action: 'action' | 'stop' | 'clarify'; text: string };
+
 /**
  * Vendor-neutral boundary. Returns RAW unknown data: the coach validates it with Zod.
- * Providers never produce user-facing instructions, links or completion claims.
+ * Providers never produce user-facing instructions, links or completion claims in the product path.
  */
 export interface VisionProvider {
   readonly name: string;
   readonly mode: ResultMode;
+  /** The exact model identifier, recorded in evaluation results. */
+  readonly model?: string;
   analyze(input: VisionInput): Promise<unknown>;
+  /** Evaluation only: same model, plain prompt, no curated steps, no policy. Never reachable from the app. */
+  baseline?(input: { goal: GoalId; image: NonNullable<VisionInput['image']>; signal?: AbortSignal }): Promise<unknown>;
 }

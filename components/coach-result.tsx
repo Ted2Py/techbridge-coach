@@ -1,17 +1,20 @@
 import type { CoachResult } from '@/lib/contracts';
 
-export function ModeBadge({ mode }: { mode: 'fixture' | 'live' | 'unavailable' | null }) {
+export type UiMode = 'fixture' | 'local' | 'gemini' | 'unavailable' | null;
+
+export function ModeBadge({ mode }: { mode: UiMode }) {
   if (!mode) return null;
   const cfg = {
     fixture: { cls: 'bg-note-soft text-note border-note', text: 'SAMPLE MODE · canned results, not live SI output' },
-    live: { cls: 'bg-info-soft text-info border-info', text: 'LIVE MODE · local model' },
+    local: { cls: 'bg-info-soft text-info border-info', text: 'LOCAL MODEL MODE · private, on this computer' },
+    gemini: { cls: 'bg-info-soft text-info border-info', text: 'GEMINI MODE · image sent to Google' },
     unavailable: { cls: 'bg-stop-soft text-stop border-stop', text: 'Analysis unavailable (provider not configured)' },
   }[mode];
   return <span className={`inline-block rounded-full border-2 px-3 py-1 text-sm font-bold ${cfg.cls}`}>{cfg.text}</span>;
 }
 
 export function CoachResultView({ result }: { result: CoachResult }) {
-  const label = result.mode === 'fixture' ? 'Sample mode result (canned, not from a live model)' : 'Live model result';
+  const label = result.mode === 'fixture' ? 'Sample mode result (a simulation, not from a model)' : result.mode === 'gemini' ? 'Result from Gemini (reviewed by TechBridge rules)' : 'Result from the local model (reviewed by TechBridge rules)';
   if (result.kind === 'stop') {
     return (
       <section aria-labelledby="r-h" className="rounded-2xl border-4 border-stop bg-stop-soft p-5">

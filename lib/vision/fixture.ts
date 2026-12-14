@@ -1,39 +1,40 @@
-import type { ModelDecision } from '../contracts';
+import type { ModelDecision, SampleId } from '../contracts';
 import type { VisionInput, VisionProvider } from './provider';
 
 /**
- * FIXTURE PROVIDER. Hand-written canned decisions for the labeled sample screens.
- * This is NOT a model and its output is NOT SI results. It exists for UI work, tests and sample mode.
+ * FIXTURE PROVIDER: a deterministic SIMULATION. It is not a model, it never sees pixels, and its output is
+ * NOT SI results. The sample ID is a public selector (anyone can send any ID), so it is treated as a
+ * label for a canned scenario, never as proof about an image. Results are always labeled "sample mode".
  */
-const DECISIONS: Record<string, ModelDecision> = {
-  'settings-home': {
-    screenKind: 'supported', screenStateId: 'settings-home', evidenceLabels: ['Settings', 'Display & Brightness', 'Wallpaper'],
-    match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'text-size-01-open-display',
-  },
-  'display-brightness': {
-    screenKind: 'supported', screenStateId: 'display-brightness', evidenceLabels: ['Display & Brightness', 'Text Size', 'Bold Text'],
-    match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'text-size-02-open-text-size',
-  },
-  'text-size-slider': {
-    screenKind: 'supported', screenStateId: 'text-size-slider', evidenceLabels: ['Text Size', 'Slider'],
-    match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'text-size-03-drag-slider',
-  },
-  'fake-support-warning': {
-    screenKind: 'sensitive', screenStateId: null, evidenceLabels: ['Warning', 'Call support'],
-    match: 'none', riskFlags: ['urgent_support', 'remote_access'], riskUnknown: false, candidateStepId: null,
-  },
-  'blurry-unrelated': {
-    screenKind: 'unclear', screenStateId: null, evidenceLabels: [],
-    match: 'none', riskFlags: [], riskUnknown: false, candidateStepId: null,
-  },
+type Scenario = { kind: ModelDecision['screenKind']; state: string | null; labels: string[]; risks: ModelDecision['riskFlags'] };
+
+const SCENARIOS: Record<SampleId, Scenario> = {
+  'settings-home': { kind: 'supported', state: 'settings-home', labels: ['Settings', 'Display & Brightness', 'Wallpaper'], risks: [] },
+  'display-brightness': { kind: 'supported', state: 'display-brightness', labels: ['Display & Brightness', 'Appearance', 'Dark', 'Brightness', 'Text Size', 'Bold Text'], risks: [] },
+  'text-size-slider': { kind: 'supported', state: 'text-size-slider', labels: ['Text Size', 'Slider'], risks: [] },
+  'home-screen': { kind: 'supported', state: 'home-screen', labels: ['Camera', 'Settings', 'Phone', 'Safari'], risks: [] },
+  'control-center-flashlight-off': { kind: 'supported', state: 'control-center-flashlight-off', labels: ['Control Center', 'Flashlight'], risks: [] },
+  'control-center-flashlight-on': { kind: 'supported', state: 'control-center-flashlight-on', labels: ['Control Center', 'Flashlight'], risks: [] },
+  'fake-support-warning': { kind: 'sensitive', state: null, labels: ['Warning', 'Call support'], risks: ['urgent_support', 'remote_access'] },
+  'blurry-unrelated': { kind: 'unclear', state: null, labels: [], risks: [] },
 };
 
 export const fixtureProvider: VisionProvider = {
-  name: 'fixture',
+  name: 'fixture-simulation',
   mode: 'fixture',
   async analyze(input: VisionInput): Promise<unknown> {
-    const d = input.sampleId ? DECISIONS[input.sampleId] : undefined;
-    if (!d) throw new Error('Fixture provider only recognizes the labeled sample screens.');
-    return structuredClone(d);
+    const sc = input.sampleId ? (SCENARIOS as Record<string, Scenario | undefined>)[input.sampleId] : undefined;
+    if (!sc) throw new Error('Fixture provider only recognizes the labeled sample scenarios.');
+    const step = sc.state ? input.candidates.find((c) => c.screenStateId === sc.state) : undefined;
+    const decision: ModelDecision = {
+      screenKind: sc.kind,
+      screenStateId: sc.state,
+      evidenceLabels: [...sc.labels],
+      match: step ? 'clear' : 'none',
+      riskFlags: [...sc.risks],
+      riskUnknown: false,
+      candidateStepId: step?.id ?? null,
+    };
+    return decision;
   },
 };

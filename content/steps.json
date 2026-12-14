@@ -4,7 +4,9 @@
     "taskId": "text-size",
     "screenStateId": "settings-home",
     "expectedScreen": "The main Settings list is showing.",
-    "requiredLabels": ["Display & Brightness"],
+    "requiredLabels": [
+      "Display & Brightness"
+    ],
     "nextScreenStateId": "display-brightness",
     "instruction": "Tap \"Display & Brightness\".",
     "volunteerNote": "Text size lives under Display & Brightness. Scroll the Settings list if you cannot see that row.",
@@ -12,6 +14,7 @@
     "sourceId": "apple-display-settings",
     "status": "draft",
     "osVerified": null,
+    "deviceVerified": null,
     "verifiedDate": null
   },
   {
@@ -19,7 +22,9 @@
     "taskId": "text-size",
     "screenStateId": "display-brightness",
     "expectedScreen": "The Display & Brightness page is showing.",
-    "requiredLabels": ["Text Size"],
+    "requiredLabels": [
+      "Text Size"
+    ],
     "nextScreenStateId": "text-size-slider",
     "instruction": "Tap \"Text Size\".",
     "volunteerNote": "Do not confuse this with \"Bold Text\" just below it. Bold Text is a separate task.",
@@ -27,6 +32,7 @@
     "sourceId": "apple-text-size",
     "status": "draft",
     "osVerified": null,
+    "deviceVerified": null,
     "verifiedDate": null
   },
   {
@@ -34,7 +40,9 @@
     "taskId": "text-size",
     "screenStateId": "text-size-slider",
     "expectedScreen": "The Text Size page with a slider is showing.",
-    "requiredLabels": ["Text Size"],
+    "requiredLabels": [
+      "Text Size"
+    ],
     "nextScreenStateId": null,
     "instruction": "Drag the slider to the right until the words are easy to read.",
     "volunteerNote": "Let the learner move the slider themselves. The sample text on the page changes as they drag. Stop when it is comfortable.",
@@ -42,6 +50,172 @@
     "sourceId": "apple-text-size",
     "status": "draft",
     "osVerified": null,
+    "deviceVerified": null,
     "verifiedDate": null
+  },
+  {
+    "id": "bold-text-01-open-display",
+    "taskId": "bold-text",
+    "screenStateId": "settings-home",
+    "expectedScreen": "The main Settings list is showing.",
+    "requiredLabels": [
+      "Display & Brightness"
+    ],
+    "nextScreenStateId": "display-brightness",
+    "instruction": "Tap \"Display & Brightness\".",
+    "volunteerNote": "Bold Text lives under Display & Brightness. Scroll the Settings list if you cannot see that row.",
+    "teachBack": "Where would you look to make the words thicker?",
+    "sourceId": "apple-display-settings",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "bold-text-02-toggle",
+    "taskId": "bold-text",
+    "screenStateId": "display-brightness",
+    "expectedScreen": "The Display & Brightness page is showing.",
+    "requiredLabels": [
+      "Bold Text"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Tap the \"Bold Text\" switch.",
+    "volunteerNote": "Check on the test device whether iOS shows a message when this switch changes, and tell the learner what to expect. Not yet verified.",
+    "teachBack": "Can you turn Bold Text off and on again?",
+    "sourceId": "apple-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "brightness-01-open-display",
+    "taskId": "brightness",
+    "screenStateId": "settings-home",
+    "expectedScreen": "The main Settings list is showing.",
+    "requiredLabels": [
+      "Display & Brightness"
+    ],
+    "nextScreenStateId": "display-brightness",
+    "instruction": "Tap \"Display & Brightness\".",
+    "volunteerNote": "Brightness is on the Display & Brightness page. Scroll the Settings list if you cannot see that row.",
+    "teachBack": "Where would you go to change how bright the screen is?",
+    "sourceId": "apple-brightness-dark-mode",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "brightness-02-slider",
+    "taskId": "brightness",
+    "screenStateId": "display-brightness",
+    "expectedScreen": "The Display & Brightness page is showing.",
+    "requiredLabels": [
+      "Brightness"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Drag the brightness slider left to dim the screen or right to brighten it.",
+    "volunteerNote": "Let the learner drag the slider and stop when the screen is comfortable. Do not state a percentage.",
+    "teachBack": "Can you make the screen a little brighter, then a little dimmer?",
+    "sourceId": "apple-brightness-dark-mode",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "dark-mode-01-open-display",
+    "taskId": "dark-mode",
+    "screenStateId": "settings-home",
+    "expectedScreen": "The main Settings list is showing.",
+    "requiredLabels": [
+      "Display & Brightness"
+    ],
+    "nextScreenStateId": "display-brightness",
+    "instruction": "Tap \"Display & Brightness\".",
+    "volunteerNote": "Appearance choices are on the Display & Brightness page. Scroll the Settings list if you cannot see that row.",
+    "teachBack": "Where would you look to change how the screen looks?",
+    "sourceId": "apple-brightness-dark-mode",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "dark-mode-02-choose-dark",
+    "taskId": "dark-mode",
+    "screenStateId": "display-brightness",
+    "expectedScreen": "The Display & Brightness page is showing.",
+    "requiredLabels": [
+      "Appearance",
+      "Dark"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Under Appearance, tap \"Dark\".",
+    "volunteerNote": "Dark Mode changes the colors of the whole phone. Tap Light to undo it.",
+    "teachBack": "Can you switch back to Light and then to Dark again?",
+    "sourceId": "apple-brightness-dark-mode",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "flashlight-01-open-control-center",
+    "taskId": "flashlight",
+    "screenStateId": "home-screen",
+    "expectedScreen": "The Home Screen or Lock Screen is showing.",
+    "requiredLabels": [
+      "Camera"
+    ],
+    "nextScreenStateId": "control-center",
+    "instruction": "Swipe down from the top-right corner of the screen to open Control Center.",
+    "volunteerNote": "On iPhones with a Home button the gesture is different (swipe up from the bottom edge). Check the test device and update this step before marking it verified.",
+    "teachBack": "Can you show me how to open Control Center?",
+    "sourceId": "apple-flashlight",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "flashlight-02-turn-on",
+    "taskId": "flashlight",
+    "screenStateId": "control-center-flashlight-off",
+    "expectedScreen": "Control Center is open and the flashlight button looks off.",
+    "requiredLabels": [
+      "Flashlight"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Tap the flashlight button to turn the flashlight on.",
+    "volunteerNote": "Ask the learner whether the light came on. The button should look highlighted. If you cannot tell from the screenshot, ask them.",
+    "teachBack": "Can you turn it off and on again?",
+    "sourceId": "apple-flashlight",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null,
+    "variant": "on"
+  },
+  {
+    "id": "flashlight-03-turn-off",
+    "taskId": "flashlight",
+    "screenStateId": "control-center-flashlight-on",
+    "expectedScreen": "Control Center is open and the flashlight button looks on.",
+    "requiredLabels": [
+      "Flashlight"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Tap the flashlight button to turn the flashlight off.",
+    "volunteerNote": "The button looks highlighted while the light is on. If you cannot tell, ask the learner.",
+    "teachBack": "Can you turn it on and off by yourself?",
+    "sourceId": "apple-flashlight",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null,
+    "variant": "off"
   }
 ]

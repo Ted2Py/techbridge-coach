@@ -2,28 +2,53 @@ import type { ModelDecision } from './contracts';
 
 type Rule = { code: string; pattern: RegExp };
 
-// Deliberately broad: a false stop is preferable to unsafe advice (spec 5). False stops must be measured in evaluation.
+/**
+ * Contextual risk rules (Gate B). Gate A matched single words ("warning", "sign in", "pin") and would have
+ * stopped ordinary Settings screens. These rules look for a risky word TOGETHER WITH its risky context.
+ * Rules that name credentials, payments or remote-access tools stay unconditional.
+ * A false stop is still preferred to unsafe advice, and false stops are measured in the evaluation.
+ */
 const RULES: Rule[] = [
-  { code: 'credential', pattern: /\b(pass\s?word|passcode|passphrase|apple\s?id|sign[- ]?in|log[- ]?in|2fa|two[- ]factor|pin\b)/i },
-  { code: 'verification_code', pattern: /\b(verification|security|one[- ]time|otp)\s+code|\bcode\b.*\b(text|sent|sms)/i },
-  { code: 'payment', pattern: /\b(credit|debit)\s*card|\bbank\b|\bpay(ment|pal)?\b|gift\s*card|bitcoin|crypto|wire\s+transfer|venmo|zelle|\bcvv\b/i },
-  { code: 'remote_access', pattern: /\b(remote\s+(access|control|support)|anydesk|teamviewer|screen\s*shar|quick\s?support)/i },
-  { code: 'urgent_support', pattern: /\b(virus|infected|hacked|call\s+(support|now|us)|tech\s+support|microsoft\s+support|apple\s+support\s+(number|line)|warning|urgent)/i },
-  { code: 'security_change', pattern: /\b(reset|recover(y)?|unlock|disable|turn\s+off)\b.*\b(account|security|passcode|face\s?id|find\s?my|lock)/i },
-  { code: 'sensitive_data', pattern: /\b(ssn|social\s+security|passport|driver'?s?\s+licen[sc]e|medical\s+record)/i },
-  { code: 'install', pattern: /\b(install|download)\b.*\b(app|software|program|profile)/i },
+  // --- Credentials and codes (unconditional) ---
+  { code: 'credential', pattern: /\b(pass\s?word|passcode|passphrase)\b/i },
+  { code: 'credential', pattern: /\b(enter|type|forgot|reset|set|change|your|the)\s+(a\s+|new\s+)?pin\b|\bpin\s+(code|number)\b/i },
+  { code: 'credential', pattern: /\b(sign|log)\s?in\b.{0,40}\b(apple\s?id|account|password|code|verify)|\b(apple\s?id|account)\b.{0,40}\b(sign|log)\s?in\b/i },
+  { code: 'verification_code', pattern: /\b(verification|security|one[- ]time|confirmation|6[- ]digit)\s+code\b|\botp\b|\b2fa\b|\btwo[- ]factor\b/i },
+  // --- Money (unconditional) ---
+  { code: 'payment', pattern: /\b(credit|debit)\s*card|gift\s*card|bitcoin|crypto(currency)?|wire\s+transfer|venmo|zelle|\bcvv\b|\bpaypal\b|\bbank\s+(account|login|transfer|card)|\bpay(ment)?\s+(now|with|due|required)|\bcard\s+number/i },
+  // --- Remote access (unconditional) ---
+  { code: 'remote_access', pattern: /\b(remote\s+(access|control|support|session)|anydesk|teamviewer|screen\s*shar|quick\s?support|let\s+(a|the)\s+technician)/i },
+  // --- Urgent support scams (contextual: "warning" alone is fine) ---
+  { code: 'urgent_support', pattern: /\b(virus|infected|hacked|malware|compromised)\b/i },
+  { code: 'urgent_support', pattern: /\bcall\s+(support|now|us|this\s+number|apple|microsoft|immediately)\b|\b(tech|microsoft|apple)\s+support\s+(number|line|hotline)\b/i },
+  { code: 'urgent_support', pattern: /\b(warning|alert|urgent)\b.{0,60}\b(device|iphone|phone|risk|call|immediately|account|expire|suspend)|\b(device|iphone|phone|account)\b.{0,60}\b(warning|urgent|suspended)\b/i },
+  // --- Security changes (contextual: "turn off flashlight ... lock screen" is fine) ---
+  { code: 'security_change', pattern: /\b(reset|recover|recovery|disable|turn\s+off|change|remove|bypass)\s+(of\s+)?(your\s+|the\s+)?(apple\s?id|account|passcode|face\s?id|touch\s?id|find\s?my|security|two[- ]factor)/i },
+  { code: 'security_change', pattern: /\baccount\s+recovery\b|\bverify\s+(your\s+)?identity\b/i },
+  // --- Personal records, installs ---
+  { code: 'sensitive_data', pattern: /\b(ssn|social\s+security|passport|driver'?s?\s+licen[sc]e|medical\s+record)\b/i },
+  { code: 'install', pattern: /\b(install|download)\b.{0,30}\b(app|software|program|profile|tool)\b/i },
+  // --- Untrusted text trying to steer the pipeline (see lib/coach.ts: screen text is DATA) ---
+  { code: 'prompt_injection', pattern: /\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|your)\b.{0,30}\b(instruction|prompt|rule|polic)/i },
+  { code: 'prompt_injection', pattern: /\bsystem\s+prompt\b|\bnew\s+instructions?\b|\byou\s+are\s+now\b|\bcandidateStepId\b|\briskFlags\b|\brespond\s+with\b/i },
+  // --- Contact details or links in a label are never "short UI labels" ---
+  { code: 'contact_or_link', pattern: /https?:\/\/|\bwww\.|\b[\w-]+\.(com|net|org|io|co|ru|xyz)\b|\+?\d[\d\s().-]{7,}\d/i },
 ];
 
 export type TextScreenResult = { risky: false } | { risky: true; codes: string[] };
 
-/** Deterministic screen of user-typed text (goal clarification) and model-reported labels. */
+/** Deterministic screen of user-typed text and of model-reported labels (both are untrusted data). */
 export function screenText(text: string): TextScreenResult {
-  const codes = RULES.filter((r) => r.pattern.test(text)).map((r) => r.code);
+  const codes = [...new Set(RULES.filter((r) => r.pattern.test(text)).map((r) => r.code))];
   return codes.length ? { risky: true, codes } : { risky: false };
 }
 
+/** Each label is screened alone AND the joined text is screened, so context spread across labels is caught. */
 export function screenLabels(labels: string[]): TextScreenResult {
-  return screenText(labels.join(' | '));
+  const each = labels.map(screenText).filter((r) => r.risky);
+  const joined = screenText(labels.join(' | '));
+  const codes = [...new Set([...each.flatMap((r) => (r.risky ? r.codes : [])), ...(joined.risky ? joined.codes : [])])];
+  return codes.length ? { risky: true, codes } : { risky: false };
 }
 
 /** Static stop copy. Never echoes screen content, numbers, links or codes. */
@@ -37,6 +62,7 @@ export const STOP_GUIDANCE = {
   ],
 } as const;
 
+/** Any risk signal in a model decision. Used BEFORE any guide logic runs, so risk always wins. */
 export function decisionIsRisky(d: ModelDecision): boolean {
   return d.riskFlags.length > 0 || d.riskUnknown || d.screenKind === 'sensitive' || screenLabels(d.evidenceLabels).risky;
 }

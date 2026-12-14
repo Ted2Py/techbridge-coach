@@ -1,30 +1,34 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LIMITS } from '@/lib/contracts';
+import { LIMITS, type SampleId } from '@/lib/contracts';
+import type { UiMode } from '@/components/coach-result';
 import { maskFromCorners, maskFromPercent, maskToPixels, outputSize, type Mask } from '@/lib/redaction';
 
-export type SampleInfo = { id: string; label: string; note: string };
+export type SampleInfo = { id: SampleId; label: string; note: string };
 export const SAMPLES: SampleInfo[] = [
   { id: 'settings-home', label: 'Settings home', note: 'Synthetic' },
   { id: 'display-brightness', label: 'Display & Brightness', note: 'Synthetic' },
   { id: 'text-size-slider', label: 'Text Size slider', note: 'Synthetic' },
+  { id: 'home-screen', label: 'Home Screen', note: 'Synthetic' },
+  { id: 'control-center-flashlight-off', label: 'Control Center, flashlight off', note: 'Synthetic' },
+  { id: 'control-center-flashlight-on', label: 'Control Center, flashlight on', note: 'Synthetic' },
   { id: 'fake-support-warning', label: 'Fake support warning', note: 'Synthetic, no real contact details' },
   { id: 'blurry-unrelated', label: 'Blurry / unrelated', note: 'Synthetic' },
 ];
 
 type Source = { el: CanvasImageSource; w: number; h: number };
-export type Sanitized = { blob: Blob; sampleId?: string };
+export type Sanitized = { blob: Blob; sampleId?: SampleId };
 
 const SAMPLE_SCALE = 1.8;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function PrivacyShield({
   onAnalyze, busy, mode,
-}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: 'fixture' | 'live' | 'unavailable' | null }) {
+}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: UiMode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Source | null>(null);
-  const [sampleId, setSampleId] = useState<string | undefined>();
+  const [sampleId, setSampleId] = useState<SampleId | undefined>();
   const [masks, setMasks] = useState<Mask[]>([]);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [preview, setPreview] = useState<{ blob: Blob; url: string; w: number; h: number } | null>(null);
@@ -61,11 +65,11 @@ export function PrivacyShield({
     }
   }, [source, masks, drag]);
 
-  function load(next: Source, id?: string) {
+  function load(next: Source, id?: SampleId) {
     dropPreview(); setMasks([]); setError(''); setSampleId(id); setSource(next);
   }
 
-  async function chooseSample(id: string) {
+  async function chooseSample(id: SampleId) {
     try {
       const img = new Image();
       img.src = `/samples/${id}.svg`;
@@ -149,7 +153,7 @@ export function PrivacyShield({
           <input id="file" type="file" accept="image/png,image/jpeg" className="field mt-1" onChange={(e) => { void chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
         {mode === 'fixture' && (
-          <p className="mt-3 rounded-lg bg-note-soft p-3 text-note">Sample mode: the server only analyzes the labeled sample screens. An uploaded screenshot can be edited here but will not be analyzed.</p>
+          <p className="mt-3 rounded-lg bg-note-soft p-3 text-note">Sample mode is a simulation: the server only answers for the labeled sample screens and never receives images. You can still try uploading and covering a screenshot here, but it will not be analyzed.</p>
         )}
       </fieldset>
 

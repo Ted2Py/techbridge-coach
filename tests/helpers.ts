@@ -17,9 +17,29 @@ export function makeJpeg(w = 400, h = 800): Uint8Array {
   return new Uint8Array([0xff, 0xd8, ...sof, 0xff, 0xd9]);
 }
 
-export function makeRequest(opts: { fields?: Record<string, string>; image?: Uint8Array | null; type?: string; headers?: Record<string, string> }): Request {
+type Opts = {
+  fields?: Record<string, string | undefined>;
+  /** undefined = no image part. */
+  image?: Uint8Array | null;
+  type?: string;
+  headers?: Record<string, string>;
+};
+
+/** Defaults to a fixture-style request: sample label, no image. */
+export function makeRequest(opts: Opts = {}): Request {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ goal: 'text-size', consent: 'true', sampleId: 'settings-home', ...opts.fields })) fd.set(k, v);
-  if (opts.image !== null) fd.set('image', new File([(opts.image ?? makePng()) as BlobPart], 'x.png', { type: opts.type ?? 'image/png' }));
-  return new Request('http://localhost/api/analyze', { method: 'POST', body: fd, headers: opts.headers });
+  const base: Record<string, string | undefined> = { goal: 'text-size', consent: 'true', sampleId: 'settings-home', ...opts.fields };
+  for (const [k, v] of Object.entries(base)) if (v !== undefined && v !== '') fd.set(k, v);
+  if (opts.image) fd.set('image', new File([opts.image as BlobPart], 'x.png', { type: opts.type ?? 'image/png' }));
+  return new Request('http://localhost:3000/api/analyze', { method: 'POST', body: fd, headers: opts.headers });
+}
+
+/** A live-mode request: image, no sample label, same-origin browser headers. */
+export function makeLiveRequest(opts: Opts = {}): Request {
+  return makeRequest({
+    ...opts,
+    fields: { sampleId: undefined, ...opts.fields },
+    image: opts.image === undefined ? makePng() : opts.image,
+    headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'sec-fetch-site': 'same-origin', ...opts.headers },
+  });
 }

@@ -3,8 +3,8 @@ import { z } from 'zod';
 export const GOAL_IDS = ['text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight', 'suspicious', 'not-sure'] as const;
 export type GoalId = (typeof GOAL_IDS)[number];
 
-/** Tasks that actually have curated steps in this build. Gate A: text-size only. */
-export const ENABLED_TASKS: readonly GoalId[] = ['text-size'];
+/** Tasks that actually have curated steps in this build (all five are DRAFT until verified on a device). */
+export const ENABLED_TASKS: readonly GoalId[] = ['text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight'];
 
 export const GOAL_LABELS: Record<GoalId, string> = {
   'text-size': 'Make text bigger',
@@ -25,14 +25,25 @@ export const LIMITS = {
 } as const;
 
 // ---------- Request ----------
-export const SAMPLE_IDS = ['settings-home', 'display-brightness', 'text-size-slider', 'fake-support-warning', 'blurry-unrelated'] as const;
+export const SAMPLE_IDS = [
+  'settings-home', 'display-brightness', 'text-size-slider', 'home-screen',
+  'control-center-flashlight-off', 'control-center-flashlight-on', 'fake-support-warning', 'blurry-unrelated',
+] as const;
+export type SampleId = (typeof SAMPLE_IDS)[number];
 
-export const requestFieldsSchema = z.object({
-  goal: z.enum(GOAL_IDS),
-  clarification: z.string().max(LIMITS.maxClarificationChars).optional().default(''),
-  sampleId: z.enum(SAMPLE_IDS).optional(),
-  consent: z.literal('true'),
-});
+export const requestFieldsSchema = z
+  .object({
+    goal: z.enum(GOAL_IDS),
+    clarification: z.string().max(LIMITS.maxClarificationChars).optional().default(''),
+    sampleId: z.enum(SAMPLE_IDS).optional(),
+    /** Flashlight only: does the learner want it on or off? */
+    variant: z.enum(['on', 'off']).optional(),
+    consent: z.literal('true'),
+  })
+  .refine((v) => (v.goal === 'flashlight') === (v.variant !== undefined), {
+    message: 'variant is required for flashlight and not allowed otherwise',
+    path: ['variant'],
+  });
 export type RequestFields = z.infer<typeof requestFieldsSchema>;
 
 // ---------- Model output (spec section 4.3) ----------
@@ -44,7 +55,7 @@ export const RISK_FLAGS = [
 export const modelDecisionSchema = z.strictObject({
   screenKind: z.enum(['supported', 'unsupported', 'unclear', 'sensitive']),
   screenStateId: z.string().max(64).nullable(),
-  evidenceLabels: z.array(z.string().max(80)).max(12),
+  evidenceLabels: z.array(z.string().max(60)).max(12),
   match: z.enum(['clear', 'ambiguous', 'none']),
   riskFlags: z.array(z.enum(RISK_FLAGS)).max(8),
   riskUnknown: z.boolean(),
@@ -64,7 +75,8 @@ export const sourceSchema = z.object({
 });
 export type Source = z.infer<typeof sourceSchema>;
 
-export const stepSchema = z.object({
+export const stepSchema = z
+  .object({
   id: z.string(),
   taskId: z.enum(GOAL_IDS),
   screenStateId: z.string(),
@@ -75,14 +87,21 @@ export const stepSchema = z.object({
   volunteerNote: z.string(),
   teachBack: z.string(),
   sourceId: z.string(),
+  /** Only set for steps that differ by what the learner wants (flashlight on vs off). */
+  variant: z.enum(['on', 'off']).optional(),
   status: z.enum(['draft', 'verified']),
   osVerified: z.string().nullable(),
+  deviceVerified: z.string().nullable(),
   verifiedDate: z.string().nullable(),
-});
+  })
+  .refine((st) => st.status === 'draft' || (!!st.osVerified && !!st.deviceVerified && !!st.verifiedDate), {
+    message: 'A verified step must record iOS version, device and verification date',
+  });
 export type Step = z.infer<typeof stepSchema>;
 
 // ---------- Result returned to the browser ----------
-export type ResultMode = 'fixture' | 'live';
+/** fixture = canned simulation. local = loopback OpenAI-compatible model. gemini = Google Gemini API. */
+export type ResultMode = 'fixture' | 'local' | 'gemini';
 
 export type CoachResult =
   | {

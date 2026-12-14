@@ -5,11 +5,11 @@ import { useState } from 'react';
 export const OUTCOMES = ['Independent', 'With a hint', 'Needs more practice', 'Skipped'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
-export type Recap = { task: string; stepsShown: number; outcome: Outcome; mode: 'fixture' | 'live'; goalReportedBy: 'human' };
+export type Recap = { task: string; stepsShown: number; outcome: Outcome; mode: 'fixture' | 'local' | 'gemini'; goalReportedBy: 'human' };
 
 export function TeachBack({
   prompt, task, stepsShown, mode, onRestart,
-}: { prompt: string; task: string; stepsShown: number; mode: 'fixture' | 'live'; onRestart: () => void }) {
+}: { prompt: string; task: string; stepsShown: number; mode: 'fixture' | 'local' | 'gemini'; onRestart: () => void }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const recap: Recap | null = outcome ? { task, stepsShown, outcome, mode, goalReportedBy: 'human' } : null;

@@ -1,31 +1,66 @@
 import { runCoach } from './coach';
-import { readVisionConfig, type VisionConfig } from './config';
+import { hostnameOf, isLoopbackHost, readVisionConfig, type VisionConfig } from './config';
 import { LIMITS, requestFieldsSchema } from './contracts';
 import { ImageError, inspectImage } from './image';
+import { createGeminiProvider } from './vision/gemini';
 import { fixtureProvider } from './vision/fixture';
 import { createLocalProvider } from './vision/local';
+import type { Content } from './retrieval';
 import type { VisionProvider } from './vision/provider';
 
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const bad = (status: number, message: string) => json({ kind: 'invalid', message }, status);
 
-/** Same-origin check: browsers send Origin on POST. Missing Origin is allowed only for non-browser callers (tests). */
-function originOk(req: Request): boolean {
+/** Tiny in-memory limiter. Protects a local model or API quota from loops; it is NOT abuse protection for a public site. */
+export function createRateLimiter(max: number, windowMs: number, now: () => number = Date.now) {
+  let hits: number[] = [];
+  return () => {
+    const t = now();
+    hits = hits.filter((h) => t - h < windowMs);
+    if (hits.length >= max) return false;
+    hits.push(t);
+    return true;
+  };
+}
+const defaultLiveLimiter = createRateLimiter(20, 60_000);
+
+/**
+ * Access rules. IMPORTANT: none of this is authentication. Anything that can reach this port as localhost can call it.
+ * What it does: (1) Host allowlist stops DNS-rebinding and accidental exposure; (2) live providers answer only on a
+ * loopback Host with a same-origin browser request; (3) fixture mode on a non-loopback host needs ALLOWED_HOSTS.
+ * Returns an error message, or null when allowed.
+ */
+export function accessDenied(req: Request, config: Extract<VisionConfig, { ok: true }>): string | null {
+  const host = req.headers.get('host') ?? new URL(req.url).host;
+  const live = config.provider !== 'fixture';
+  const hostOk = isLoopbackHost(host) || (!live && config.extraHosts.includes(hostnameOf(host)));
+  if (!hostOk) return 'This host is not allowed.';
   const origin = req.headers.get('origin');
-  if (!origin) return true;
-  try { return new URL(origin).host === req.headers.get('host'); } catch { return false; }
+  if (origin) {
+    let o: string;
+    try { o = new URL(origin).host; } catch { return 'Bad origin.'; }
+    if (o !== host) return 'Cross-origin requests are not allowed.';
+  } else if (live) {
+    return 'Live analysis requires a same-origin browser request.'; // curl/scripts without Origin are refused in live mode
+  }
+  const site = req.headers.get('sec-fetch-site');
+  if (live && site && site !== 'same-origin') return 'Cross-site requests are not allowed.';
+  return null;
 }
 
 export async function handleAnalyze(
   req: Request,
   config: VisionConfig = readVisionConfig(),
   providerOverride?: VisionProvider,
+  /** Test seams only. Production passes nothing. */
+  opts: { limiter?: () => boolean; content?: Content } = {},
 ): Promise<Response> {
-  if (!originOk(req)) return bad(403, 'Cross-origin requests are not allowed.');
-  if (!config.ok) return json({ kind: 'error', mode: 'live', message: 'The live provider is not configured. No data was sent anywhere.' }, 503);
+  const limiter = opts.limiter ?? defaultLiveLimiter;
+  if (!config.ok) return json({ kind: 'error', mode: 'fixture', message: 'Analysis is unavailable. No data was sent anywhere.' }, 503);
+  const denied = accessDenied(req, config);
+  if (denied) return bad(403, denied);
 
+  const live = config.provider !== 'fixture';
   const len = Number(req.headers.get('content-length') ?? '0');
   if (!Number.isFinite(len) || len > LIMITS.maxBodyBytes) return bad(413, 'Request is too large.');
   if (!(req.headers.get('content-type') ?? '').startsWith('multipart/form-data')) return bad(415, 'Expected multipart form data.');
@@ -37,31 +72,38 @@ export async function handleAnalyze(
     goal: form.get('goal'),
     clarification: (form.get('clarification') ?? '') as string,
     sampleId: form.get('sampleId') || undefined,
+    variant: form.get('variant') || undefined,
     consent: form.get('consent'),
   });
   if (!fields.success) return bad(400, 'Invalid or missing fields. Consent is required.');
 
   const file = form.get('image');
-  if (!(file instanceof File)) return bad(400, 'An image is required.');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let info;
-  try { info = inspectImage(bytes); } catch (e) {
-    if (e instanceof ImageError) return bad(e.code === 'too_large' ? 413 : 400, e.message);
-    return bad(400, 'Invalid image.');
+  let image: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | undefined;
+
+  if (!live) {
+    // FIXTURE = simulation. It accepts a sample label and NO pixels, so an uploaded image can never trigger a canned answer.
+    if (file !== null) return bad(400, 'Sample mode does not accept images.');
+    if (!fields.data.sampleId) return bad(400, 'Sample mode requires a sample screen.');
+  } else {
+    if (fields.data.sampleId) return bad(400, 'Sample screens are not sent to a live provider.');
+    if (!(file instanceof File)) return bad(400, 'An image is required.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    try { image = { bytes, mime: inspectImage(bytes).mime }; } catch (e) {
+      if (e instanceof ImageError) return bad(e.code === 'too_large' ? 413 : 400, e.message);
+      return bad(400, 'Invalid image.');
+    }
+    if (!limiter()) return bad(429, 'Too many requests. Wait a minute and try again.');
   }
 
-  // Sample mode must reject arbitrary uploads on the server, not just hide controls (spec 5).
-  if (config.provider === 'fixture' && !fields.data.sampleId) {
-    return bad(400, 'Sample mode only accepts the labeled sample screens.');
-  }
-  if (config.provider === 'local' && fields.data.sampleId) {
-    return bad(400, 'Sample screens are not sent to the live provider.');
-  }
+  const provider: VisionProvider =
+    providerOverride ??
+    (config.provider === 'fixture' ? fixtureProvider
+      : config.provider === 'local' ? createLocalProvider(config)
+      : createGeminiProvider({ apiKey: config.apiKey, model: config.model }));
 
-  const provider = providerOverride ?? (config.provider === 'fixture' ? fixtureProvider : createLocalProvider(config));
   const result = await runCoach(
-    { goal: fields.data.goal, clarification: fields.data.clarification, image: { bytes, mime: info.mime }, sampleId: fields.data.sampleId },
-    { provider, allowDraftSteps: config.allowDraftSteps },
+    { goal: fields.data.goal, variant: fields.data.variant, clarification: fields.data.clarification, image, sampleId: fields.data.sampleId },
+    { provider, allowDraftSteps: config.allowDraftSteps, content: opts.content },
   );
   return json(result, result.kind === 'error' ? 502 : 200);
 }
