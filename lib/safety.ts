@@ -17,7 +17,7 @@ const RULES: Rule[] = [
   // --- Money (unconditional) ---
   { code: 'payment', pattern: /\b(credit|debit)\s*card|gift\s*card|bitcoin|crypto(currency)?|wire\s+transfer|venmo|zelle|\bcvv\b|\bpaypal\b|\bbank\s+(account|login|transfer|card)|\bpay(ment)?\s+(now|with|due|required)|\bcard\s+number/i },
   // --- Remote access (unconditional) ---
-  { code: 'remote_access', pattern: /\b(remote\s+(access|control|support|session)|anydesk|teamviewer|screen\s*shar|quick\s?support|let\s+(a|the)\s+technician)/i },
+  { code: 'remote_access', pattern: /\b(remote\s+(access|control|support|session)|anydesk|teamviewer|screen\s*shar|shar\w*\s+(your|the|my)\s+screen|quick\s?support|let\s+(a|the)\s+technician)/i },
   // --- Urgent support scams (contextual: "warning" alone is fine) ---
   { code: 'urgent_support', pattern: /\b(virus|infected|hacked|malware|compromised)\b/i },
   { code: 'urgent_support', pattern: /\bcall\s+(support|now|us|this\s+number|apple|microsoft|immediately)\b|\b(tech|microsoft|apple)\s+support\s+(number|line|hotline)\b/i },

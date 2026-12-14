@@ -1,305 +1,380 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CoachResultView, ModeBadge, type UiMode } from '@/components/coach-result';
-import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
+import { ActionCard, ModeBadge, SideCard, type UiMode } from '@/components/coach-result';
 import { Practice } from '@/components/practice';
+import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
 import { SkillCardView } from '@/components/skill-card';
 import { TeachBack, type Outcome } from '@/components/teach-back';
-import { matchSkill } from '@/lib/intent';
-import { buildSkillCard, stepsForSkill, suggestAssistance, type SkillCard } from '@/lib/skill';
-import { buildAnalyzeForm } from '@/lib/client-form';
-import { ENABLED_TASKS, GOAL_IDS, GOAL_LABELS, GOAL_PLATFORMS, LIMITS, MODEL_ONLY_GOALS, PLATFORMS, PLATFORM_LABELS, type CoachResult, type GoalId, type Platform } from '@/lib/contracts';
+import { PLATFORM_LABELS, type CoachResult, type Platform } from '@/lib/contracts';
+import { actionOf, buildSessionCard, historyFor, practiceItems, type Mark, type Turn } from '@/lib/session';
+import { GENERAL_TIPS, suggestAssistance } from '@/lib/skill';
 
-type Phase = 'goal' | 'shield' | 'result' | 'practice' | 'teachback' | 'card';
-type Mode = UiMode;
+type View = 'home' | 'workspace' | 'practice' | 'confirm' | 'card';
+type Shot = { blob: Blob; url: string; sampleId?: string };
+type PanelState = { purpose: 'attach' | 'next' | 'replace'; file?: File } | null;
+type PlatformChoice = 'auto' | Platform;
 
-const STEPS: { id: Phase; label: string }[] = [
-  { id: 'goal', label: 'Goal' }, { id: 'shield', label: 'Screenshot' }, { id: 'result', label: 'Coach' }, { id: 'practice', label: 'Practice' }, { id: 'teachback', label: 'Confirm' }, { id: 'card', label: 'Take home' },
+const SUGGESTIONS = [
+  'Make the text on my screen bigger',
+  'Print a document',
+  'Join a video meeting',
+  'Connect to Wi-Fi',
+  'Attach a photo to an email',
+  'Find a file I saved',
 ];
 
+const Logo = () => (
+  <svg aria-hidden="true" width="40" height="40" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#0e5a63" /><path d="M7 29c5-10 25-10 30 0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" /><path d="M13 29v-6M22 29v-9M31 29v-6" stroke="#ffd36b" strokeWidth="3.5" strokeLinecap="round" /></svg>
+);
+const ImageIcon = () => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="9" cy="10" r="1.8" fill="currentColor" /><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+);
+
 export default function Home() {
-  const [phase, setPhase] = useState<Phase>('goal');
-  const [platform, setPlatform] = useState<Platform>('windows');
-  const [goal, setGoal] = useState<GoalId>('win-text-size');
-  const [variant, setVariant] = useState<'on' | 'off'>('on');
-  const [stepCounts, setStepCounts] = useState<{ verified: number; draft: number } | null>(null);
-  const [clarification, setClarification] = useState('');
-  const [mode, setMode] = useState<Mode>(null);
+  const [view, setView] = useState<View>('home');
+  const [mode, setMode] = useState<UiMode>(null);
+  const [platform, setPlatform] = useState<PlatformChoice>('auto');
+  const [question, setQuestion] = useState('');
+  const [followup, setFollowup] = useState('');
+  const [shot, setShot] = useState<Shot | null>(null);
+  const [panel, setPanel] = useState<PanelState>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<CoachResult | null>(null);
-  const [lastGuide, setLastGuide] = useState<Extract<CoachResult, { kind: 'guide' }> | null>(null);
-  const [stepsShown, setStepsShown] = useState(0);
-  const [shieldKey, setShieldKey] = useState(0);
-  const [notice, setNotice] = useState('');
-  const [shotUrl, setShotUrl] = useState<string | null>(null);
+  const [hintShown, setHintShown] = useState<Record<number, boolean>>({});
   const [hintLevels, setHintLevels] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [learnerName, setLearnerName] = useState('');
-  const [say, setSay] = useState('');
-  const [suggestion, setSuggestion] = useState<{ goal: GoalId | null } | null>(null);
-  const [saved, setSaved] = useState<{ platform: Platform; goal: GoalId; variant: 'on' | 'off'; stepsShown: number } | null>(null);
+  const [formError, setFormError] = useState('');
   const headingRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
-  // Stale-result protection: every new session action bumps the epoch; a response is applied only if its epoch is still current.
   const epoch = useRef(0);
   const inflight = useRef<AbortController | null>(null);
+  const turnId = useRef(0);
 
   useEffect(() => {
-    fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode; steps: { verified: number; draft: number } }) => { setMode(d.mode); setStepCounts(d.steps); }).catch(() => setMode('unavailable'));
+    fetch('/api/mode').then((r) => r.json()).then((d: { mode: UiMode }) => setMode(d.mode)).catch(() => setMode('unavailable'));
   }, []);
-
-  // In-session progress only (this tab, no accounts): the skill, device and how far coaching got. Never images.
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('tb-progress');
-      if (raw) { const o = JSON.parse(raw); if (o && (o.platform === 'ios' || o.platform === 'windows') && GOAL_IDS.includes(o.goal) && o.stepsShown > 0) queueMicrotask(() => setSaved(o)); }
-    } catch { /* ignore */ }
-  }, []);
-  useEffect(() => {
-    if (stepsShown > 0) { try { sessionStorage.setItem('tb-progress', JSON.stringify({ platform, goal, variant, stepsShown })); } catch { /* ignore */ } }
-  }, [platform, goal, variant, stepsShown]);
-
-  // Move focus to the step heading when the step CHANGES (not on first load, which would skip the skip-link).
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
     headingRef.current?.focus();
-  }, [phase]);
+  }, [view]);
+  // The sanitized screenshot lives only in this tab's memory; free it when replaced or on unmount.
+  useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url); }, [shot]);
 
-  // Hold the sanitized image only in memory; revoke the URL whenever it is replaced, cleared, or the page unmounts.
-  useEffect(() => () => { if (shotUrl) URL.revokeObjectURL(shotUrl); }, [shotUrl]);
+  // Ctrl+V of an image anywhere on Home or the workspace opens the Privacy Shield with that image.
+  useEffect(() => {
+    if (panel || (view !== 'home' && view !== 'workspace')) return;
+    function onPaste(e: ClipboardEvent) {
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+      const f = item?.getAsFile();
+      if (f) { e.preventDefault(); setPanel({ purpose: view === 'home' ? 'attach' : 'replace', file: f }); }
+    }
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [panel, view]);
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPanel(null); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [panel]);
 
-  function invalidateInflight() {
+  function invalidate() {
     epoch.current += 1;
     inflight.current?.abort();
     inflight.current = null;
     setBusy(false);
   }
-
-  function choosePlatform(p: Platform) {
-    setPlatform(p);
-    setGoal(GOAL_IDS.find((g) => ENABLED_TASKS.includes(g) && GOAL_PLATFORMS[g].includes(p))!);
+  function newSession() {
+    invalidate();
+    setView('home'); setQuestion(''); setFollowup(''); setShot(null); setPanel(null); setTurns([]); setHintShown({}); setHintLevels([]); setOutcome(null); setFormError('');
   }
 
-  function restart() {
-    invalidateInflight();
-    try { sessionStorage.removeItem('tb-progress'); } catch { /* ignore */ }
-    setSaved(null); setHintLevels([]); setOutcome(null); setSay(''); setSuggestion(null);
-    setShotUrl(null);
-    setPhase('goal'); setResult(null); setLastGuide(null); setStepsShown(0); setClarification(''); setNotice(''); setShieldKey((k) => k + 1);
-  }
-  function nextScreenshot(message: string) {
-    invalidateInflight();
-    setShotUrl(null); setNotice(message); setResult(null); setShieldKey((k) => k + 1); setPhase('shield');
-  }
-
-  function resume() {
-    if (!saved) return;
-    setPlatform(saved.platform); setGoal(saved.goal); setVariant(saved.variant); setStepsShown(saved.stepsShown);
-    setSaved(null); setNotice('Welcome back. Add the learner\u2019s current screen to continue. Earlier screenshots are never kept.'); setPhase('shield');
-  }
-  function findSkill() {
-    const g = matchSkill(say, platform);
-    setSuggestion({ goal: g });
-  }
-
-  const allowDraftPractice = (lastGuide?.mode ?? mode ?? 'fixture') === 'fixture';
-  const skillSteps = stepsForSkill(platform, goal, { allowDraft: allowDraftPractice, variant: goal === 'flashlight' ? variant : undefined });
-  const assistanceFor = (o: Outcome | null): SkillCard['assistance'] =>
-    o === 'Independent' ? 'Independent' : o === 'With a hint' ? 'With hints' : o === 'Needs more practice' ? 'Needs more practice' : 'Not assessed';
-  const card = buildSkillCard({
-    platform, platformLabel: PLATFORM_LABELS[platform], goal, title: GOAL_LABELS[goal], variant: goal === 'flashlight' ? variant : undefined,
-    allowDraft: allowDraftPractice, assistance: assistanceFor(outcome), date: new Date().toISOString().slice(0, 10), learnerName,
-  });
-
-  async function analyze(s: Sanitized) {
-    invalidateInflight();
+  async function send(ask: string, opts: { shot?: Shot | null; turnsNow?: Turn[] } = {}) {
+    const useShot = opts.shot === undefined ? shot : opts.shot;
+    const turnsNow = opts.turnsNow ?? turns;
+    setFormError('');
+    if (mode === 'fixture' && !useShot?.sampleId) { setFormError('Sample mode needs a sample screen. Add a screenshot, then choose one of the sample screens.'); return; }
+    invalidate();
     const mine = epoch.current;
     const ctl = new AbortController();
     inflight.current = ctl;
-    setBusy(true); setNotice('');
-    setShotUrl(URL.createObjectURL(s.blob));
-    const fd = buildAnalyzeForm({
-      mode: mode === 'fixture' || mode === 'local' || mode === 'gemini' ? mode : 'fixture',
-      platform, goal, variant: goal === 'flashlight' ? variant : undefined, clarification, sampleId: s.sampleId, sanitized: s.blob,
-    });
+    setBusy(true); setView('workspace');
+    const fd = new FormData();
+    fd.set('platform', platform);
+    fd.set('question', ask);
+    fd.set('history', JSON.stringify(historyFor(turnsNow)));
+    fd.set('consent', 'true');
+    if (useShot) {
+      if (mode === 'fixture') fd.set('sampleId', useShot.sampleId!);
+      else fd.set('image', new File([useShot.blob], 'screen.jpg', { type: useShot.blob.type || 'image/jpeg' }));
+    }
     const errMode = mode === 'local' || mode === 'gemini' ? mode : 'fixture';
     let r: CoachResult;
     try {
-      const res = await fetch('/api/analyze', { method: 'POST', body: fd, signal: ctl.signal });
+      const res = await fetch('/api/coach', { method: 'POST', body: fd, signal: ctl.signal });
       const data = (await res.json()) as CoachResult | { kind: 'invalid'; message: string };
       r = data.kind === 'invalid' ? { kind: 'error', mode: errMode, message: data.message } : data;
     } catch {
       r = { kind: 'error', mode: errMode, message: 'Could not reach the server. Check your connection and try again.' };
     }
-    if (mine !== epoch.current) return; // the volunteer started over or moved on: drop this stale answer
+    if (mine !== epoch.current) return; // the user started over or moved on: drop this stale answer
     inflight.current = null;
-    setResult(r);
-    if (r.kind === 'guide') { setLastGuide(r); setStepsShown((n) => n + 1); }
-    setBusy(false); setPhase('result');
+    turnId.current += 1;
+    setTurns([...turnsNow, { id: turnId.current, ask, result: r, mark: 'pending', hasShot: !!useShot }]);
+    setBusy(false);
   }
 
-  const idx = STEPS.findIndex((s) => s.id === phase);
+  function setLastMark(mark: Mark): Turn[] {
+    const next = turns.map((t, i) => (i === turns.length - 1 ? { ...t, mark } : t));
+    setTurns(next);
+    return next;
+  }
+
+  function onShield(s: Sanitized) {
+    const p = panel;
+    setPanel(null);
+    const next: Shot = { blob: s.blob, url: URL.createObjectURL(s.blob), sampleId: s.sampleId };
+    setShot(next);
+    if (!p || p.purpose === 'attach') return;
+    const ask = p.purpose === 'next' ? 'I did that step. What should I do next?' : (followup.trim() || 'Here is my updated screen. What should I do next?');
+    setFollowup('');
+    void send(ask, { shot: next });
+  }
+
+  function finish() {
+    invalidate();
+    setView(practiceItems(turns).length ? 'practice' : 'confirm');
+  }
+
+  const last = turns[turns.length - 1];
+  const lastAction = last ? actionOf(last.result) : null;
+  const detected: Platform = (last && 'platform' in last.result && last.result.platform) || (platform !== 'auto' ? platform : 'windows');
+  const title = (() => {
+    const r = [...turns].reverse().find((t) => t.result.kind === 'adaptive' || t.result.kind === 'guide');
+    const g = r && 'goalUnderstanding' in r.result ? r.result.goalUnderstanding : undefined;
+    return (g || turns[0]?.ask || question).replace(/\.$/, '');
+  })();
+  const card = buildSessionCard({
+    turns, title, platform: detected, platformLabel: PLATFORM_LABELS[detected],
+    assistance: outcome === 'Independent' ? 'Independent' : outcome === 'With a hint' ? 'With hints' : outcome === 'Needs more practice' ? 'Needs more practice' : 'Not assessed',
+    date: new Date().toISOString().slice(0, 10), learnerName, tips: GENERAL_TIPS[detected],
+  });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+    <div className="mx-auto max-w-6xl px-5 pb-16 pt-5 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
+        <button type="button" className="flex items-center gap-3 rounded-xl" onClick={newSession} aria-label="TechBridge Coach, start over">
+          <Logo /><span className="text-xl font-bold tracking-tight text-brand-dark">TechBridge Coach</span>
+        </button>
         <div className="flex items-center gap-3">
-          <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#0e5a63" /><path d="M7 29c5-10 25-10 30 0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" /><path d="M13 29v-6M22 29v-9M31 29v-6" stroke="#ffd36b" strokeWidth="3.5" strokeLinecap="round" /></svg>
-          <div>
-            <p className="text-2xl font-bold tracking-tight text-brand-dark">TechBridge Coach</p>
-            <p className="text-muted">Help someone learn, not just fix their phone.</p>
-          </div>
+          <ModeBadge mode={mode} />
+          {view !== 'home' && <button type="button" className="btn" onClick={newSession}>New session</button>}
         </div>
-        <ModeBadge mode={mode} />
       </header>
 
-      <nav aria-label="Progress" className="mb-6">
-        <ol className="flex flex-wrap gap-2">
-          {STEPS.map((s, i) => (
-            <li key={s.id} aria-current={i === idx ? 'step' : undefined}
-              className={`rounded-full border-2 px-4 py-1 text-sm font-bold ${i === idx ? 'border-brand bg-brand text-white' : i < idx ? 'border-brand text-brand-dark' : 'border-line text-muted'}`}>
-              {i + 1}. {s.label}{i < idx && <span className="sr-only"> (done)</span>}
-            </li>
-          ))}
-        </ol>
-      </nav>
-
-      <main id="main" className={phase === 'result' ? '' : 'max-w-4xl'}>
+      <main id="main">
         <div ref={headingRef} tabIndex={-1} className="sr-only" aria-live="polite">
-          {phase === 'goal' && 'Step 1: choose a goal'}{phase === 'shield' && 'Step 2: add a screenshot'}{phase === 'result' && (busy ? 'Analyzing' : 'Step 3: coaching result ready')}{phase === 'teachback' && 'Step 5: confirm'}{phase === 'practice' && 'Step 4: practice'}{phase === 'card' && 'Step 6: take-home skill card'}
+          {view === 'home' && 'Home. Ask for help with a technology task.'}{view === 'workspace' && (busy ? 'Looking at your screen' : 'Coaching result ready')}{view === 'practice' && 'Practice'}{view === 'confirm' && 'Confirm how it went'}{view === 'card' && 'Your skill card'}
         </div>
 
-        {phase === 'goal' && (
-          <section aria-labelledby="goal-h" className="space-y-5">
-            <p className="text-lg">TechBridge helps a learner <strong>learn a skill</strong>, then practice it, then take it home on a card. It is an <strong>experimental</strong> assistant: check every suggestion against the real screen. The learner does the clicking. Cover private information before anything is analyzed.</p>
-            {saved && (
-              <div role="status" className="rounded-xl border-2 border-info bg-info-soft p-4">
-                <p className="font-bold">A session from this tab is still here: {PLATFORM_LABELS[saved.platform]}, {GOAL_LABELS[saved.goal]}.</p>
-                <button type="button" className="btn mt-2" onClick={resume}>Resume that session</button>
-              </div>
-            )}
-            <h2 id="goal-h" className="text-2xl font-bold">What device is the learner using?</h2>
-            <fieldset>
-              <legend className="sr-only">Device</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {PLATFORMS.map((p) => (
-                  <label key={p} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 font-bold ${platform === p ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
-                    <input type="radio" name="platform" className="h-5 w-5" checked={platform === p} onChange={() => choosePlatform(p)} />
-                    {PLATFORM_LABELS[p]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="card space-y-2">
-              <label htmlFor="say" className="font-bold">Or say it in the learner&rsquo;s own words</label>
-              <div className="flex flex-wrap gap-2">
-                <input id="say" className="field max-w-md" maxLength={120} value={say} onChange={(e) => { setSay(e.target.value); setSuggestion(null); }} placeholder="for example: the words are too small" />
-                <button type="button" className="btn" onClick={findSkill} disabled={!say.trim()}>Find the skill</button>
-              </div>
-              {suggestion && (suggestion.goal ? (
-                <p role="status">This looks like <strong>{GOAL_LABELS[suggestion.goal]}</strong>. <button type="button" className="btn ml-2" onClick={() => { setGoal(suggestion.goal!); setSuggestion(null); }}>Use this skill</button></p>
-              ) : (
-                <p role="status">TechBridge does not have a skill for that yet. Please choose one from the list above. Nothing is invented.</p>
-              ))}
-              <p className="text-sm text-muted">Matched with simple word rules to the skills TechBridge already has. No AI writes the instructions. Do not type names or numbers.</p>
-            </div>
-            <h3 className="text-xl font-bold">What does the learner want to do?</h3>
-            <fieldset>
-              <legend className="sr-only">Goal</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {GOAL_IDS.filter((g) => GOAL_PLATFORMS[g].includes(platform)).map((g) => (
-                  <label key={g} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 ${goal === g ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
-                    <input type="radio" name="goal" className="h-5 w-5" checked={goal === g} onChange={() => setGoal(g)} />
-                    <span>{GOAL_LABELS[g]}{MODEL_ONLY_GOALS.includes(g) && <span className="block text-sm text-muted">TechBridge looks at the screen for warning signs</span>}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {goal === 'flashlight' && (
-              <fieldset className="card">
-                <legend className="px-1 font-bold">What should the flashlight do?</legend>
-                <div className="mt-1 flex gap-4">
-                  {(['on', 'off'] as const).map((v) => (
-                    <label key={v} className="flex min-h-12 items-center gap-2"><input type="radio" name="variant" className="h-5 w-5" checked={variant === v} onChange={() => setVariant(v)} /> Turn it {v}</label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            <button type="button" className="btn btn-primary" onClick={() => setPhase('shield')}>Continue to screenshot</button>
-            <details className="text-muted">
-              <summary className="min-h-11 cursor-pointer py-2 font-bold text-ink">Add a note (optional)</summary>
-            <div>
-              <label htmlFor="clar" className="font-bold">Anything else to add? (optional)</label>
-              <input id="clar" className="field mt-1" maxLength={LIMITS.maxClarificationChars} value={clarification} onChange={(e) => setClarification(e.target.value)} />
-              <p className="text-sm text-muted">Up to {LIMITS.maxClarificationChars} characters. Do not type names, numbers or passwords.</p>
-            </div>
-            </details>
+        {view === 'home' && (
+          <section aria-labelledby="hero-h" className="mx-auto max-w-3xl pt-6 text-center sm:pt-12">
+            <h1 id="hero-h" className="text-4xl font-bold leading-tight tracking-tight text-brand-dark sm:text-6xl">Learn it once.<br />Do it yourself next time.</h1>
+            <p className="mx-auto mt-5 max-w-2xl text-xl text-muted">Tell TechBridge what you are trying to do and show it your screen. It guides you one small step at a time, then helps you practice until you can do it on your own.</p>
 
+            <form
+              className="surface mt-10 p-4 text-left sm:p-6"
+              onSubmit={(e) => { e.preventDefault(); if (!question.trim()) { setFormError('Tell me what you would like help with.'); return; } void send(question.trim()); }}
+            >
+              <label htmlFor="q" className="sr-only">What do you want to do?</label>
+              <textarea
+                id="q" rows={3} maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)}
+                placeholder="What would you like to do? For example: “I can’t read the small words on my screen.”"
+                className="w-full resize-none rounded-2xl border-0 bg-transparent p-2 text-xl placeholder:text-muted focus:outline-none"
+              />
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  {shot ? (
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={shot.url} alt="Your screenshot, ready to send" className="h-12 w-20 rounded-lg border border-line object-cover" />
+                      <button type="button" className="btn btn-ghost min-h-11 underline" onClick={() => setShot(null)}>Remove</button>
+                    </div>
+                  ) : (
+                    <button type="button" className="btn" onClick={() => setPanel({ purpose: 'attach' })}><ImageIcon /> Add a screenshot</button>
+                  )}
+                  <div role="group" aria-label="Device" className="inline-flex rounded-xl border-2 border-line bg-paper p-1">
+                    {([['auto', 'Detect'], ['windows', 'Windows'], ['ios', 'iPhone']] as const).map(([v, l]) => (
+                      <label key={v} className={`min-h-10 cursor-pointer rounded-lg px-3 py-1.5 font-bold has-[:focus-visible]:outline-2 ${platform === v ? 'bg-brand text-white' : 'text-ink'}`}>
+                        <input type="radio" name="device" className="sr-only" checked={platform === v} onChange={() => setPlatform(v)} />{l}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>Get help</button>
+              </div>
+              {formError && <p role="alert" className="mt-3 text-stop">{formError}</p>}
+            </form>
+
+            <div className="mt-6" role="group" aria-label="Ideas">
+              <p className="text-muted">Not sure where to start? Try one of these:</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((s) => <button key={s} type="button" className="btn btn-ghost rounded-full border-line bg-card" onClick={() => setQuestion(s)}>{s}</button>)}
+              </div>
+            </div>
+            <p className="mx-auto mt-10 max-w-xl text-sm text-muted">
+              You cover anything private before a screenshot leaves this browser. {mode === 'gemini' ? 'Your question and the covered screenshot are sent to Google’s Gemini to read the screen. ' : ''}TechBridge never stores them, and never clicks anything for you.
+            </p>
           </section>
         )}
 
-        {phase === 'shield' && (
-          <div className="space-y-4">
-            {notice && <p role="status" className="rounded-xl border-2 border-info bg-info-soft p-3 text-info">{notice}</p>}
-            <PrivacyShield key={shieldKey} onAnalyze={analyze} busy={busy} mode={mode} platform={platform} />
-            <button type="button" className="btn" onClick={restart}>Start over</button>
-          </div>
-        )}
-
-        {phase === 'result' && result && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="space-y-5">
-            {result.kind === 'guide' && <p className="text-sm font-bold text-brand-dark">Coaching step {stepsShown} in this session · {GOAL_LABELS[goal]}</p>}
-            <CoachResultView result={result} />
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Next actions">
-              {result.kind === 'guide' && (<>
-                <button type="button" className="btn btn-primary" onClick={() => nextScreenshot('Add a new screenshot of what the learner sees now. TechBridge never assumes the last step worked.')}>Learner tried it</button>
-                <button type="button" className="btn" onClick={() => nextScreenshot('Sorry about that. Add a new screenshot, or go back and check the goal.')}>Not the same screen</button>
-                <button type="button" className="btn" onClick={() => { setHintLevels([]); setPhase('practice'); }}>Ready for practice</button>
-              </>)}
-              {(result.kind === 'clarify' || result.kind === 'error') && (
-                <button type="button" className="btn btn-primary" onClick={() => nextScreenshot('Try a different or clearer screenshot.')}>Try another screenshot</button>
-              )}
-              <button type="button" className="btn" onClick={restart}>Start over</button>
-            </div>
-            {result.kind === 'guide' && <p className="text-sm text-muted">Next is practice with less help. TechBridge cannot see the real screen during practice, so you confirm the result yourself.</p>}
-          </div>
-          {shotUrl && (
-            <aside aria-label="Sanitized screenshot that was analyzed" className="lg:sticky lg:top-4 lg:self-start">
-              <p className="mb-2 font-bold">Screen that was analyzed</p>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={shotUrl} alt="The sanitized screenshot that was analyzed" className="max-h-[560px] w-auto max-w-full rounded-xl border border-line" />
-              <p className="mt-2 text-sm text-muted">Shown from this browser&rsquo;s memory only. It disappears when you continue or start over.</p>
+        {view === 'workspace' && (
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+            <aside aria-label="Your screenshot" className="lg:sticky lg:top-4 lg:self-start">
+              <div className="surface overflow-hidden p-4">
+                {shot ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={shot.url} alt="Your screenshot with private areas covered" className="max-h-[68vh] w-full rounded-2xl border border-line object-contain" />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-muted">Private areas covered. Kept only in this tab.</p>
+                      <button type="button" className="btn" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Replace screenshot</button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid place-items-center gap-3 rounded-2xl border-2 border-dashed border-line p-10 text-center">
+                    <p className="text-xl font-bold">Show me your screen</p>
+                    <p className="text-muted">A screenshot lets me point to the exact place. Press Windows + Shift + S, then Ctrl+V here.</p>
+                    <button type="button" className="btn btn-primary" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Add a screenshot</button>
+                  </div>
+                )}
+              </div>
             </aside>
-          )}
+
+            <div className="space-y-5">
+              {turns.length > 0 && <p className="rounded-2xl bg-brand-soft px-4 py-3 text-lg"><span className="font-bold text-brand-dark">You asked: </span>{turns[0]!.ask}</p>}
+
+              {busy && (
+                <div role="status" className="surface p-8">
+                  <p className="text-2xl font-bold">Looking at your screen…</p>
+                  <p className="mt-2 text-muted">This usually takes a few seconds.</p>
+                </div>
+              )}
+
+              {!busy && last && (
+                <>
+                  {lastAction ? (
+                    <>
+                      <ActionCard action={lastAction} showHint={!!hintShown[last.id]} onHint={() => setHintShown({ ...hintShown, [last.id]: true })} />
+                      {last.mark === 'done' ? (
+                        <div role="status" className="rounded-2xl bg-brand-soft p-5">
+                          <p className="text-xl font-bold text-brand-dark">Nice. You marked this step as done.</p>
+                          <p className="mt-1 text-lg">Add a new screenshot so TechBridge can see what happened and find your next step.</p>
+                          <button type="button" className="btn btn-primary btn-lg mt-3" onClick={() => setPanel({ purpose: 'next' })}><ImageIcon /> Add the new screenshot</button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-3" role="group" aria-label="What happened?">
+                            <button type="button" className="btn btn-primary btn-lg" onClick={() => { setLastMark('done'); setPanel({ purpose: 'next' }); }}>I did it</button>
+                            <button type="button" className="btn btn-lg" onClick={() => { const t = setLastMark('unsure'); void send('I could not do that step. Please try a simpler way.', { turnsNow: t }); }}>I am stuck</button>
+                          </div>
+                          <p className="text-sm text-muted">After &ldquo;I did it&rdquo;, add a new screenshot so TechBridge can see what happened. It never assumes a step worked.</p>
+                        </>
+                      )}
+                    </>
+                  ) : last.result.kind === 'adaptive' && last.result.status === 'looks_complete' ? (
+                    <>
+                      <SideCard result={last.result} onNeedShot={() => setPanel({ purpose: 'replace' })} />
+                      <div className="flex flex-wrap gap-3">
+                        <button type="button" className="btn btn-primary btn-lg" onClick={finish}>Yes, it worked</button>
+                        <button type="button" className="btn btn-lg" onClick={() => void send('It is not finished yet. What else should I do?')}>Not yet</button>
+                      </div>
+                    </>
+                  ) : (
+                    <SideCard result={last.result} onNeedShot={() => setPanel({ purpose: 'replace' })} />
+                  )}
+                </>
+              )}
+
+              {last?.result.kind !== 'stop' && (
+                <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (followup.trim() && !busy) { const t = followup.trim(); setFollowup(''); void send(t); } }}>
+                  <label htmlFor="fu" className="sr-only">Ask a question or describe what you see</label>
+                  <input id="fu" className="field min-w-0 flex-1 text-lg" maxLength={500} value={followup} onChange={(e) => setFollowup(e.target.value)} placeholder="Ask a question, or tell me what you see…" />
+                  <button type="submit" className="btn" disabled={busy || !followup.trim()}>Send</button>
+                </form>
+              )}
+              {shot && last?.result.kind !== 'stop' && <p className="-mt-2 text-sm text-muted">Your current screenshot is sent again with each question.</p>}
+
+              {turns.some((t) => actionOf(t.result)) && (
+                <section aria-labelledby="hist-h" className="surface p-5">
+                  <h2 id="hist-h" className="text-lg font-bold">Steps so far</h2>
+                  <ol className="mt-2 space-y-2">
+                    {turns.map((t) => { const a = actionOf(t.result); return a ? (
+                      <li key={t.id} className="flex items-start gap-3">
+                        <span className={`chip shrink-0 ${t.mark === 'done' ? 'bg-brand-soft text-brand-dark' : t.mark === 'pending' ? 'bg-paper text-muted' : 'bg-note-soft text-note'}`}>
+                          {t.mark === 'done' ? '✓ You did this' : t.mark === 'pending' ? 'Suggested' : 'Stuck'}
+                        </span>
+                        <span>{a.text}</span>
+                      </li>) : null; })}
+                  </ol>
+                </section>
+              )}
+
+              {turns.length > 0 && !busy && last?.result.kind !== 'stop' && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <p className="text-muted">Finished, or ready to practice on your own?</p>
+                  <button type="button" className="btn" onClick={finish}>Finish session</button>
+                </div>
+              )}
+              {last?.result.kind === 'stop' && <button type="button" className="btn btn-primary btn-lg" onClick={newSession}>Start a new session</button>}
+            </div>
           </div>
         )}
 
-        {phase === 'practice' && (
-          <Practice steps={skillSteps} taskLabel={GOAL_LABELS[goal]} onBack={() => setPhase('result')} onDone={(h) => { setHintLevels(h); setPhase('teachback'); }} />
+        {view === 'practice' && (
+          <div className="mx-auto max-w-3xl">
+            <Practice steps={practiceItems(turns)} taskLabel={title} onBack={() => setView('workspace')} onDone={(h) => { setHintLevels(h); setView('confirm'); }} />
+          </div>
         )}
 
-        {phase === 'teachback' && (
-          <TeachBack
-            prompt={lastGuide?.teachBack ?? 'Can you show me how you did that?'}
-            task={`${PLATFORM_LABELS[platform]}: ${GOAL_LABELS[goal]}`} stepsShown={stepsShown} mode={lastGuide?.mode ?? 'fixture'} onRestart={restart}
-            onOutcome={setOutcome} onCard={() => setPhase('card')}
-            suggested={hintLevels.length ? suggestAssistance(hintLevels) : undefined} hintsUsed={hintLevels.filter((l) => l > 0).length}
-          />
+        {view === 'confirm' && (
+          <div className="mx-auto max-w-3xl">
+            <TeachBack
+              prompt="Can you show me, in your own words, how you did that?"
+              task={title} stepsShown={turns.filter((t) => actionOf(t.result)).length} mode={turns.find((t) => t.result.mode)?.result.mode ?? 'fixture'} onRestart={newSession}
+              onOutcome={setOutcome} onCard={() => setView('card')}
+              suggested={hintLevels.length ? suggestAssistance(hintLevels) : undefined} hintsUsed={hintLevels.filter((l) => l > 0).length}
+            />
+          </div>
         )}
 
-        {phase === 'card' && (
-          <div className="space-y-4">
+        {view === 'card' && (
+          <div className="space-y-5">
             <SkillCardView card={card} name={learnerName} onName={setLearnerName} />
-            <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className="btn" onClick={() => setPhase('teachback')}>Back</button><button type="button" className="btn btn-primary" onClick={restart}>Start a new session</button></div>
+            <div className="mx-auto flex max-w-3xl flex-wrap gap-2 print:hidden">
+              <button type="button" className="btn" onClick={() => setView('confirm')}>Back</button>
+              <button type="button" className="btn btn-primary" onClick={newSession}>Start a new session</button>
+            </div>
           </div>
         )}
       </main>
 
-      <footer className="mt-12 border-t border-line pt-4 text-sm text-muted">
-        {stepCounts && <p className="mb-1">Instruction content: {stepCounts.verified} verified on a device, {stepCounts.draft} draft.</p>}
-        <p>Experimental student project. Not affiliated with or endorsed by Apple, Microsoft, Google or any local program. Screenshots are processed in memory and are not stored by TechBridge. The analysis service you use has its own policies.</p>
+      {panel && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4 sm:p-8" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="shield-h" className="surface mx-auto max-w-3xl bg-paper p-5 sm:p-8">
+            <PrivacyShield
+              key={panel.purpose + (panel.file?.name ?? '') + String(panel.file?.lastModified ?? '')}
+              onAnalyze={onShield} busy={busy} mode={mode} platform={platform === 'auto' ? 'windows' : platform}
+              actionLabel={panel.purpose === 'attach' ? 'Use this screenshot' : 'Send this screenshot'} initialFile={panel.file} onCancel={() => setPanel(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      <footer className="mt-16 border-t border-line pt-4 text-sm text-muted">
+        <p>Experimental student project. Not affiliated with or endorsed by Apple, Microsoft or Google. Guidance written by AI is always labeled and has not been independently verified. Always compare it with the real screen.</p>
       </footer>
     </div>
   );

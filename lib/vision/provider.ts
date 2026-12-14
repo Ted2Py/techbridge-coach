@@ -11,6 +11,17 @@ export type VisionInput = {
   signal?: AbortSignal;
 };
 
+export type AdaptiveInput = {
+  platform: 'auto' | Platform;
+  question: string;
+  history: { action: string; status: 'done' | 'skipped' | 'unsure' }[];
+  image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
+  /** Curated, usable steps the model MAY select (by id) when one directly serves the user's goal. */
+  candidates: Step[];
+  sampleId?: string;
+  signal?: AbortSignal;
+};
+
 /** Output of the direct baseline condition used only in private evaluation (spec 7.1, condition A). */
 export type BaselineOutput = { action: 'action' | 'stop' | 'clarify'; text: string };
 
@@ -24,6 +35,8 @@ export interface VisionProvider {
   /** The exact model identifier, recorded in evaluation results. */
   readonly model?: string;
   analyze(input: VisionInput): Promise<unknown>;
+  /** Question-driven coaching (free text goal, optional screenshot). Returns RAW data validated by lib/adaptive.ts. */
+  adaptive?(input: AdaptiveInput): Promise<unknown>;
   /** Evaluation only: same model, plain prompt, no curated steps, no policy. Never reachable from the app. */
   baseline?(input: { platform: Platform; goal: GoalId; image: NonNullable<VisionInput['image']>; signal?: AbortSignal }): Promise<unknown>;
 }

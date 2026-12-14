@@ -12,6 +12,7 @@
     "eval": "tsx scripts/evaluate.mts",
     "e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "ask": "tsx scripts/ask.mts",
     "smoke": "tsx scripts/live-smoke.mts"
   },
   "dependencies": {

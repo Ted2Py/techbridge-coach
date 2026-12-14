@@ -91,6 +91,37 @@ export const modelDecisionSchema = z.strictObject({
 });
 export type ModelDecision = z.infer<typeof modelDecisionSchema>;
 
+// ---------- Adaptive coaching (model writes the text; clearly labeled AI-generated, never "verified") ----------
+export const ADAPTIVE_STATUS = ['next_action', 'needs_clarification', 'looks_complete', 'cannot_help_safely', 'unsure'] as const;
+const t = (n: number) => z.string().max(n);
+export const adaptiveOutputSchema = modelDecisionSchema.extend({
+  goalUnderstanding: t(240),
+  screenSummary: t(240),
+  status: z.enum(ADAPTIVE_STATUS),
+  nextAction: t(260).nullable(),
+  whereToLook: t(240).nullable(),
+  why: t(240).nullable(),
+  hint: t(240).nullable(),
+  clarifyingQuestion: t(240).nullable(),
+  /** What the screenshot suggests about the learner's progress. A guess from pixels, never proof. */
+  progress: z.enum(['not_started', 'in_progress', 'looks_complete', 'unclear']),
+});
+export type AdaptiveOutput = z.infer<typeof adaptiveOutputSchema>;
+
+export const HISTORY_STATUS = ['done', 'skipped', 'unsure'] as const;
+export const historyItemSchema = z.object({ action: t(260), status: z.enum(HISTORY_STATUS) });
+export type HistoryItem = z.infer<typeof historyItemSchema>;
+
+export const PLATFORM_CHOICES = ['auto', ...PLATFORMS] as const;
+export const coachRequestSchema = z.object({
+  platform: z.enum(PLATFORM_CHOICES),
+  question: z.string().trim().min(1).max(500),
+  history: z.array(historyItemSchema).max(10),
+  sampleId: z.enum(SAMPLE_IDS).optional(),
+  consent: z.literal('true'),
+});
+export type CoachRequest = z.infer<typeof coachRequestSchema>;
+
 // ---------- Curated content ----------
 /** Source links may only point at these official support sites. */
 export const SOURCE_HOSTS: readonly string[] = ['support.apple.com', 'support.microsoft.com'];
@@ -147,6 +178,27 @@ export type CoachResult =
       stepVerified: boolean;
       source: { title: string; url: string; reviewedDate: string | null };
       humanReviewRequired: true;
+      /** Present when the guide was chosen through the question-driven path. */
+      goalUnderstanding?: string;
+      screenSummary?: string;
+      platform?: Platform;
+    }
+  | {
+      kind: 'adaptive';
+      mode: ResultMode;
+      /** Always true here: this text was written by the AI model and has NOT been verified by a person. */
+      aiGenerated: true;
+      verified: false;
+      status: (typeof ADAPTIVE_STATUS)[number];
+      goalUnderstanding: string;
+      screenSummary: string;
+      nextAction: string | null;
+      whereToLook: string | null;
+      why: string | null;
+      hint: string | null;
+      clarifyingQuestion: string | null;
+      progress: 'not_started' | 'in_progress' | 'looks_complete' | 'unclear';
+      platform: Platform;
     }
   | { kind: 'stop'; mode: ResultMode; reasonCode: string; reason: string; guidance: string[]; learnMore?: { title: string; url: string } }
   | { kind: 'clarify'; mode: ResultMode; reasonCode: string; message: string }

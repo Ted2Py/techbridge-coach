@@ -43,6 +43,11 @@ Status: **A** = approved by student, **P** = proposed (needs student approval).
 | D35 | Natural-language goals use plain keyword rules (`lib/intent.ts`), need volunteer confirmation, and return "not supported" otherwise. | Mapping without model-written guidance | P |
 | D36 | In-session progress is kept in `sessionStorage` (skill, device, step count only, never images) and offered as "Resume". | Persistence without accounts or a database | P |
 | D37 | Student verified all 10 Windows steps on their own PC, Windows 11 Version 26H2 (Build 26300.10253, screenshot of winver shown in chat), 2026-12-14, and confirmed the 4 Microsoft pages match. Recorded in `content/steps.json` (osVerified/deviceVerified/verifiedDate) and `sources.json` (reviewedDate). PC model not recorded. iPhone steps remain drafts. Scam page URL updated to Microsoft's current page. | Verification is the student's, recorded as stated | A |
+| D38 | Free-text question plus optional screenshot replaces the goal list. Two paths: verified (curated step through the unchanged final gate) and adaptive (model-written, labelled AI-generated, unverified). | Owner/reviewer rejected the wizard; keeps safety gate for verified content | P |
+| D39 | One model call returns the verified-step proposal AND the adaptive text; a proposed step is replayed through `runCoach`, and if the gate refuses, the adaptive text is shown instead. | One round trip; the gate stays the only authority for "verified" | P |
+| D40 | Risk first for adaptive: risk flags, sensitive screens, `cannot_help_safely`, or risky model-written words give a static stop; model never certifies safety; history and question are screened before any model call. | Model text is untrusted | P |
+| D41 | Adaptive Gemini call sets `thinkingBudget: 0` (`MINIMAL` rejected by the model). | 20-30 s timeouts otherwise; 4-14 s now | P |
+| D42 | Skill card and practice come from the session: only user-confirmed steps are "done"; others are "suggested"; stuck steps dropped; pending steps are reported to the model as unsure. sessionStorage resume dropped. | Never assume a step was done | P |
 
 ## Open questions
 1. Which live provider (if any) is permitted for you? Gemini's published terms look like a blocker (D13).

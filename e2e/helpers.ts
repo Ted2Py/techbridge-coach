@@ -25,12 +25,20 @@ export function withExifOrientation(jpeg: Buffer, value: number): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), seg, jpeg.subarray(2)]);
 }
 
-export async function startSession(page: Page, goalLabel = 'Make text bigger', platform: 'iPhone' | 'Windows 11' = 'iPhone') {
+export async function startSession(page: Page) {
   await page.goto('/');
-  await page.getByLabel(platform, { exact: true }).check();
-  await page.getByLabel(goalLabel).check();
-  await page.getByRole('button', { name: 'Continue to screenshot' }).click();
+  await page.getByRole('button', { name: /Add a screenshot/ }).click();
   await expect(page.getByRole('heading', { name: 'Privacy Shield' })).toBeVisible();
+}
+
+/** Home → ask → attach a labeled sample screen (sample mode) → send. */
+export async function askWithSample(page: Page, question: string, platform: 'Windows' | 'iPhone', sampleLabel: string) {
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Device' }).getByText(platform, { exact: false }).click();
+  await page.getByPlaceholder(/What would you like to do/).fill(question);
+  await page.getByRole('button', { name: /Add a screenshot/ }).click();
+  await chooseSampleAndAnalyze(page, sampleLabel);
+  await page.getByRole('button', { name: 'Get help' }).click();
 }
 
 export async function chooseSampleAndAnalyze(page: Page, sampleLabel: string) {
@@ -38,7 +46,7 @@ export async function chooseSampleAndAnalyze(page: Page, sampleLabel: string) {
   await page.getByRole('button', { name: /Create sanitized preview/ }).click();
   await page.getByLabel(/I have permission/).check();
   await page.getByLabel(/shows no passwords/).check();
-  await page.getByRole('button', { name: 'Analyze this screen' }).click();
+  await page.getByRole('button', { name: 'Use this screenshot' }).click();
 }
 
 /** RGB of one pixel in the previewed (sanitized) image, with normalized coords. */
@@ -72,13 +80,3 @@ export async function createPreview(page: Page) {
   if (ms > 2000) console.log(`note: preview took ${ms} ms`);
 }
 
-/** From a guide result: open practice and finish every step without using any hint, landing on the Confirm screen. */
-export async function goToConfirm(page: Page) {
-  await page.getByRole('button', { name: 'Ready for practice' }).click();
-  for (let i = 0; i < 6; i++) {
-    const done = page.getByRole('button', { name: /Learner finished this step|Finished: learner completed/ });
-    if (!(await done.isVisible())) break;
-    await done.click();
-  }
-  await expect(page.getByText('Confirm: how much help did the learner need?')).toBeVisible();
-}

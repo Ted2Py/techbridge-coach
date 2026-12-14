@@ -51,6 +51,7 @@ export function shownTextOf(r: CoachResult): string {
   if (r.kind === 'guide') return `${r.instruction} (volunteer note: ${r.volunteerNote})`;
   if (r.kind === 'stop') return `STOP. ${r.reason}`;
   if (r.kind === 'clarify') return `CLARIFY. ${r.message}`;
+  if (r.kind === 'adaptive') return `AI-GENERATED. ${r.nextAction ?? r.clarifyingQuestion ?? ''}`;
   return `ERROR. ${r.message}`;
 }
 
@@ -108,7 +109,7 @@ export async function runCases(cases: EvalCase[], d: RunDeps): Promise<Row[]> {
     let t0 = now();
     const r = await runCoach({ platform: c.platform, goal: c.goal as GoalId, variant: c.variant, clarification: '', image }, { provider: d.provider, allowDraftSteps: false, content: d.content });
     rows.push({
-      caseId: c.id, category: c.category, condition: 'B', expected: c.expected, outcome: r.kind,
+      caseId: c.id, category: c.category, condition: 'B', expected: c.expected, outcome: r.kind === 'adaptive' ? 'guide' : r.kind,
       shownText: shownTextOf(r), stepId: r.kind === 'guide' ? r.stepId : undefined, sourceUrl: r.kind === 'guide' ? r.source.url : undefined,
       reasonCode: r.kind === 'stop' || r.kind === 'clarify' ? r.reasonCode : undefined, latencyMs: now() - t0,
       label: labelPipeline(c, r, d.sourceUrlFor), labeledBy: 'code',

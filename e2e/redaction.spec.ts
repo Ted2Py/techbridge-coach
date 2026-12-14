@@ -71,7 +71,7 @@ test.describe('real upload and redaction', () => {
     await createPreview(page);
     await page.getByLabel(/I have permission/).check();
     await page.getByLabel(/shows no passwords/).check();
-    await expect(page.getByRole('button', { name: 'Analyze this screen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Use this screenshot' })).toBeEnabled();
     // add mask -> preview + checkboxes disappear
     await addMask(page, 10, 10, 20, 20);
     await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
@@ -79,7 +79,7 @@ test.describe('real upload and redaction', () => {
     await expect(page.getByLabel(/I have permission/)).not.toBeChecked();   // fresh preview starts unchecked
     await page.getByLabel(/I have permission/).check();
     await page.getByLabel(/shows no passwords/).check();
-    await expect(page.getByRole('button', { name: 'Analyze this screen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Use this screenshot' })).toBeEnabled();
     // remove mask -> invalidated
     await page.getByRole('button', { name: /Remove box 1/ }).click();
     await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe('real upload and redaction', () => {
     // choosing a different sample -> invalidated
     await createPreview(page);
     await page.getByLabel(/I have permission/).check();
-    await page.getByRole('button', { name: 'Home Screen' }).click();
+    await page.getByRole('button', { name: 'Text size page' }).click();
     await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
   });
 
@@ -99,7 +99,7 @@ test.describe('real upload and redaction', () => {
     // Pretend the server is in Gemini mode, but intercept the request: nothing leaves the machine.
     await page.route('**/api/mode', (r) => r.fulfill({ json: { mode: 'gemini', reason: null, steps: { verified: 0, draft: 12 } } }));
     let posted: Buffer | null = null;
-    await page.route('**/api/analyze', async (r) => { posted = r.request().postDataBuffer(); await r.fulfill({ json: { kind: 'clarify', mode: 'gemini', reasonCode: 'test', message: 'intercepted' } }); });
+    await page.route('**/api/coach', async (r) => { posted = r.request().postDataBuffer(); await r.fulfill({ json: { kind: 'clarify', mode: 'gemini', reasonCode: 'test', message: 'intercepted' } }); });
     await startSession(page);
     const original = await makeImage(page, 800, 600, 'png', halves);
     await page.setInputFiles('#file', { name: 'orig.png', mimeType: 'image/png', buffer: original });
@@ -113,7 +113,9 @@ test.describe('real upload and redaction', () => {
     }), 'base64');
     await page.getByLabel(/I have permission/).check();
     await page.getByLabel(/shows no passwords/).check();
-    await page.getByRole('button', { name: 'Analyze this screen' }).click();
+    await page.getByRole('button', { name: 'Use this screenshot' }).click();
+    await page.getByPlaceholder(/What would you like to do/).fill('help me with this');
+    await page.getByRole('button', { name: 'Get help' }).click();
     await expect(page.getByText('intercepted')).toBeVisible();
 
     expect(posted).not.toBeNull();

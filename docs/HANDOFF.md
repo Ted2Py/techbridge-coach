@@ -1,3 +1,33 @@
+# Handoff — Product revamp (2026-12-14), branch `gate-c/windows-gemini`
+
+**Status: the wizard is replaced by a natural-language coach with two paths. Everything below was run on the final code.**
+
+## What changed
+- Home: one large question box plus optional screenshot (upload/paste), device Detect/Windows/iPhone. No goal list.
+- **Verified path:** the model may propose a curated step; the unchanged deterministic gate (`lib/coach.ts`) decides whether it is shown. Shown with "Verified instruction".
+- **Adaptive path** (`lib/adaptive.ts`, `POST /api/coach`): Gemini writes goal understanding, what it sees, ONE next action, where to look, why, hint, or a clarifying question. Always labelled "AI-generated guidance, not independently verified". Risk first: model risk flags, sensitive screens, or unsafe model-written text (passwords, payments, remote access, installs, links, phone numbers) become a static STOP that never echoes model text; the model can never certify a screen safe.
+- Workspace: screenshot panel, coaching panel, "I did it" / "I am stuck", follow-up question, replace screenshot, step history, Finish. A step is never assumed done; pending steps are sent to the model as "unsure".
+- Practice uses the steps the user confirmed. Skill card is built from the session: "Steps you did" (confirmed) vs "Also suggested (not confirmed)"; printable.
+- Design decision: adaptive call uses `thinkingBudget: 0` (20-30 s otherwise). Sessions are client-side only; the earlier sessionStorage resume was dropped.
+
+## Test results (final code)
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` / `npm run lint` / `npm run build` | pass |
+| `npx vitest run` | **204 passed** (new: adaptive, session, /api/coach) |
+| `npx playwright test` | **8 passed** (new home/sample/stop spec + redaction). The old wizard e2e specs, including the axe and mobile checks, were deleted with the wizard and are NOT yet replaced |
+
+## Live Gemini results (gemini-3.8-flash, synthetic screenshots, real calls, one run each, latency 3-14 s and variable)
+Verified guide for "I can't read the small words" (Windows accessibility screen); adaptive guidance for Wi-Fi, print-one-page and attach-a-photo screens it has no curated content for, two consecutive Wi-Fi steps without repeating the done one; clarification when the screenshot lacked the toolbar; STOP for the fake support pop-up and for "what is my bank password". Screenshots: `docs/screenshots/gate-c-*.png`. This is a small demonstration, NOT an accuracy evaluation. The comparative evaluation has not been run.
+
+## Limits
+Adaptive text is AI-written and unverified; only the safety screens are deterministic. Synthetic images only; no real-user test. Accessibility of the new UI (axe, mobile) not re-tested. The old `/api/analyze` route still exists server-side. iPhone steps are still drafts. Fixture/sample mode is a labelled simulation and needs a sample screen.
+
+## Needs the student
+Real Windows screenshots for evaluation; the blank "who confirmed" lines in `docs/AI_USAGE.md` and D24; paper print check of the skill card; review, then decide on merge.
+
+---
+
 # Handoff — Gate C (2026-12-13), branch `gate-c/windows-gemini`
 
 **Status: C2 (Windows tasks ready for manual verification). C1 (first live Gemini inference) has NOT happened: no API key is configured yet.**

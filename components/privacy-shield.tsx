@@ -32,8 +32,8 @@ const SAMPLE_SCALE = 1.8;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function PrivacyShield({
-  onAnalyze, busy, mode, platform,
-}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: UiMode; platform: Platform }) {
+  onAnalyze, busy, mode, platform, actionLabel = 'Use this screenshot', initialFile, onCancel,
+}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: UiMode; platform: Platform; actionLabel?: string; initialFile?: File; onCancel?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [sampleId, setSampleId] = useState<SampleId | undefined>();
@@ -111,6 +111,8 @@ export function PrivacyShield({
 
   const chooseFileRef = useRef(chooseFile);
   useEffect(() => { chooseFileRef.current = chooseFile; });
+  const initialRef = useRef(initialFile);
+  useEffect(() => { if (initialRef.current) { void chooseFileRef.current(initialRef.current); initialRef.current = undefined; } }, []);
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
       const item = [...(e.clipboardData?.items ?? [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
@@ -184,15 +186,7 @@ export function PrivacyShield({
 
       <fieldset className="card">
         <legend className="px-1 text-lg font-bold">1. Choose a screenshot</legend>
-        <p className="mb-3 text-muted">Use a sample screen, or pick a PNG/JPEG screenshot from a test device.</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Sample screens">
-          {SAMPLES.filter((s) => s.platform === platform).map((s) => (
-            <button key={s.id} type="button" className="btn" aria-pressed={sampleId === s.id} onClick={() => chooseSample(s.id)}>
-              <span className="text-left">{s.label}<span className="block text-xs font-normal text-muted">{s.note}</span></span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           <div>
             <label htmlFor="file" className="font-bold">Upload a screenshot file</label>
             <input id="file" type="file" accept="image/png,image/jpeg" className="field mt-1" onChange={(e) => { void chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -202,6 +196,16 @@ export function PrivacyShield({
             <p className="mt-1 text-sm text-muted">{platform === 'windows' ? 'On Windows: press the Windows key + Shift + S, drag around the window, then press Ctrl+V on this page.' : 'Copy a screenshot, then press Ctrl+V (or Cmd+V) on this page.'}</p>
           </div>
         </div>
+        <details className="mt-4" open={mode === 'fixture'}>
+          <summary className="min-h-11 cursor-pointer py-2 font-bold text-brand-dark">{mode === 'fixture' ? 'Sample screens (sample mode)' : 'Try a sample screen instead'}</summary>
+          <div className="flex flex-wrap gap-2 pt-2" role="group" aria-label="Sample screens">
+            {SAMPLES.filter((s) => s.platform === platform).map((s) => (
+              <button key={s.id} type="button" className="btn" aria-pressed={sampleId === s.id} onClick={() => chooseSample(s.id)}>
+                <span className="text-left">{s.label}<span className="block text-xs font-normal text-muted">{s.note}</span></span>
+              </button>
+            ))}
+          </div>
+        </details>
         {mode === 'fixture' && (
           <p className="mt-3 rounded-lg bg-note-soft p-3 text-note">Sample mode is a simulation: the server only answers for the labeled sample screens and never receives images. You can still try uploading and covering a screenshot here, but it will not be analyzed.</p>
         )}
@@ -270,13 +274,14 @@ export function PrivacyShield({
               <span>The preview above shows no passwords, codes, payment details, private messages or personal identifiers.</span></label>
           </div>
           <button type="button" className="btn btn-primary" disabled={!canAnalyze} onClick={() => onAnalyze({ blob: preview.blob, sampleId })}>
-            {busy ? 'Analyzing…' : 'Analyze this screen'}
+            {busy ? 'Working…' : actionLabel}
           </button>
           {sampleOnly && <p className="text-note">Sample mode cannot analyze uploaded screenshots. Choose a sample screen to continue.</p>}
         </div>
       )}
 
       <p role="alert" className="text-stop">{error}</p>
+      {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
     </section>
   );
 }

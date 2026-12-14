@@ -56,3 +56,6 @@
 ## 2026-12-14 — Demo polish
 - Walked the live Gemini flow at 1280x800 and fixed what got in the way: new steps scroll into view (editor, exact-preview); goal screen shortened (one intro paragraph, plain-words box above the goal list, optional note collapsed under the Continue button); content width widened; "Coaching step N" label on results; practice shows a progress bar and starts "from the beginning of the task"; Confirm screen retitled and hint wording fixed.
 - Checks: typecheck, lint, 186 unit, 24 browser tests, build all pass. Not re-verified: print preview of the skill card on paper.
+
+## 2026-12-14 — Product revamp
+Replaced the goal wizard with a natural-language coach (verified + adaptive paths), new workspace UI, session-based practice and skill card. Added `lib/adaptive.ts`, `lib/session.ts`, `/api/coach`, `npm run ask`. Live Gemini demo run captured in `docs/screenshots/gate-c-*.png`. Vitest 204 pass, Playwright 8 pass; old wizard e2e specs removed. See HANDOFF.

@@ -1,4 +1,5 @@
 import type { ModelDecision, SampleId } from '../contracts';
+import { matchSkill } from '../intent';
 import type { VisionInput, VisionProvider } from './provider';
 
 /**
@@ -46,4 +47,27 @@ export const fixtureProvider: VisionProvider = {
     };
     return decision;
   },
+};
+
+/**
+ * SAMPLE MODE for the question-driven path. Still a simulation: it keys on the sample label, sees no pixels, and its
+ * canned wording says so. It exists so the UI can be demonstrated without a key; it is never presented as AI output.
+ */
+fixtureProvider.adaptive = async (input) => {
+  const sc = input.sampleId ? (SCENARIOS as Record<string, Scenario | undefined>)[input.sampleId] : undefined;
+  if (!sc) throw new Error('Fixture provider only recognizes the labeled sample scenarios.');
+  const pref = matchSkill(input.question, sc.platform === 'ios' ? 'ios' : 'windows');
+  const step = sc.state ? input.candidates.find((c) => c.screenStateId === sc.state && (!pref || c.taskId === pref)) : undefined;
+  const supportedNoStep = sc.kind === 'supported' && !step;
+  return {
+    platform: sc.platform, screenKind: sc.kind, screenStateId: sc.state, evidenceLabels: [...sc.labels], match: step ? 'clear' : 'none',
+    riskFlags: [...sc.risks], riskUnknown: false, candidateStepId: step?.id ?? null,
+    goalUnderstanding: 'SAMPLE MODE: a canned example, not an AI reading of your question.',
+    screenSummary: 'SAMPLE MODE: a canned description of the chosen sample screen.',
+    status: sc.kind === 'unclear' ? 'needs_clarification' : sc.kind === 'sensitive' ? 'cannot_help_safely' : supportedNoStep ? 'unsure' : 'next_action',
+    nextAction: supportedNoStep ? 'Sample mode only demonstrates the built-in skills. With live Gemini, a step for this question would be written here.' : null,
+    whereToLook: null, why: null, hint: null,
+    clarifyingQuestion: sc.kind === 'unclear' ? 'Can you add a clearer screenshot of the screen you are looking at?' : null,
+    progress: 'unclear',
+  };
 };

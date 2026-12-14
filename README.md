@@ -2,7 +2,7 @@
 
 *Help someone learn, not just fix their phone.*
 
-A volunteer-facing coaching tool: pick a goal, cover private parts of a screenshot in the browser, and get **one** curated next step with a source link, then a teach-back prompt. Experimental student project for the 2027 Presidential SI Challenge (High School Standard Track). Specification: [TECHBRIDGE_MVP.md](TECHBRIDGE_MVP.md).
+A volunteer-facing coaching tool: ask in your own words, optionally add a screenshot (private parts covered in the browser), and get **one** next step at a time: a verified, sourced step when one exists, otherwise clearly labelled AI-generated guidance. Then practice and a printable skill card built from what you actually did. Experimental student project for the 2027 Presidential SI Challenge (High School Standard Track). Specification: [TECHBRIDGE_MVP.md](TECHBRIDGE_MVP.md).
 
 **Status: Gate B (ready for independent review).** All five tasks exist, but every instruction is an **unverified draft** (0 verified, 12 draft). Everything you can click runs in **sample mode**, a labeled simulation. **No live model has ever been called and no evaluation has been run.** A Gemini provider exists in code but is blocked (see [docs/DECISIONS.md](docs/DECISIONS.md) D13).
 
