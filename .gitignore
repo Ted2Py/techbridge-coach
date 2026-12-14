@@ -8,3 +8,5 @@ next-env.d.ts
 .claude/
 coverage/
 evaluation/results/*.private.json
+test-results/
+playwright-report/

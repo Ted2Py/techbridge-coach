@@ -35,6 +35,7 @@ export function PrivacyShield({
   const [permission, setPermission] = useState(false);
   const [noSensitive, setNoSensitive] = useState(false);
   const [error, setError] = useState('');
+  const [preparing, setPreparing] = useState(false);
   const [fields, setFields] = useState({ left: '10', top: '10', width: '30', height: '10' });
   const urlRef = useRef<string | null>(null);
 
@@ -105,7 +106,12 @@ export function PrivacyShield({
 
   /** Flatten: draw the original at output size, paint opaque rects over it, and re-encode as a NEW JPEG. */
   async function makePreview() {
-    if (!source) return;
+    if (!source || preparing) return;
+    setPreparing(true);
+    try { await buildPreview(source); } finally { setPreparing(false); }
+  }
+
+  async function buildPreview(source: Source) {
     const dims = outputSize(source.w, source.h, LIMITS.maxDimension);
     const c = document.createElement('canvas');
     c.width = dims.w; c.height = dims.h;
@@ -203,7 +209,7 @@ export function PrivacyShield({
           <div className="rounded-lg border-2 border-note bg-note-soft p-3 text-note">
             <strong>Do not use this screenshot if</strong> it shows a password, a code, payment details, private messages, or any identifier you cannot fully cover. Use a sample screen instead.
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => void makePreview()}>3. Create sanitized preview</button>
+          <button type="button" className="btn btn-primary" disabled={preparing} onClick={() => void makePreview()}>{preparing ? 'Creating preview…' : '3. Create sanitized preview'}</button>
         </div>
       )}
 

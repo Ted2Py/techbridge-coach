@@ -4,7 +4,7 @@
 
 A volunteer-facing coaching tool: pick a goal, cover private parts of a screenshot in the browser, and get **one** curated next step with a source link, then a teach-back prompt. Experimental student project for the 2027 Presidential SI Challenge (High School Standard Track). Specification: [TECHBRIDGE_MVP.md](TECHBRIDGE_MVP.md).
 
-**Status: Gate A (vertical slice).** One task works end to end: *Make text bigger*. Everything runs in **sample mode** (canned results). **No live model has been run and no evaluation exists.** All step content is an unverified draft until the student checks it on a real iPhone.
+**Status: Gate B (ready for independent review).** All five tasks exist, but every instruction is an **unverified draft** (0 verified, 12 draft). Everything you can click runs in **sample mode**, a labeled simulation. **No live model has ever been called and no evaluation has been run.** A Gemini provider exists in code but is blocked (see [docs/DECISIONS.md](docs/DECISIONS.md) D13).
 
 ## Run it
 
@@ -19,8 +19,11 @@ npm run dev        # http://localhost:3000
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
-| `npm test` | Vitest (60 tests, no network, no vendor) |
-| `npm run eval` | Intentionally fails in Gate A (no approved live provider) |
+| `npm test` | Vitest (170 tests, no network, no vendor) |
+| `npm run e2e` | Playwright + axe in the installed Chrome (17 tests; 2 screenshot tests run only with `SHOTS=1`) |
+| `npm run check` | typecheck, lint, tests, build |
+| `npm run smoke` | One live provider call; refuses unless a live provider is configured |
+| `npm run eval -- --split dev` | Paired A/B evaluation; refuses fixture mode, unconfigured providers and 0 verified steps |
 
 ## How it works
 
@@ -29,12 +32,12 @@ npm run dev        # http://localhost:3000
 3. **`lib/coach.ts`:** retrieves approved steps for the goal, asks a `VisionProvider` to classify the screen and pick a step ID, validates the output with Zod, then applies policy. Order: **stop > clarify > guide**. The model never writes user-facing text.
 4. **UI:** shows curated instruction, volunteer note, source link, mode badge, and progress buttons.
 
-Provider modes (`VISION_PROVIDER`): `fixture` (default; canned decisions keyed by sample ID, **not SI**) and `local` (OpenAI-compatible endpoint on loopback only; implemented but **never run**, and needs your approval first). See [docs/DECISIONS.md](docs/DECISIONS.md).
+Provider modes (`VISION_PROVIDER`): `fixture` (default; a simulation keyed by sample label that receives **no image**, **not SI**), `local` (OpenAI-compatible endpoint on loopback only, never run) and `gemini` (official `@google/genai` SDK, **blocked** until eligibility is confirmed, never run). Each has its own on-screen badge. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Docs
 
-[DECISIONS](docs/DECISIONS.md) · [BUILD_LOG](docs/BUILD_LOG.md) · [AI_USAGE](docs/AI_USAGE.md) · [HANDOFF](docs/HANDOFF.md) · [ASSESSMENT](docs/ASSESSMENT.md) · [evaluation/](evaluation/README.md)
+[DECISIONS](docs/DECISIONS.md) · [BUILD_LOG](docs/BUILD_LOG.md) · [AI_USAGE](docs/AI_USAGE.md) · [HANDOFF](docs/HANDOFF.md) · [ASSESSMENT](docs/ASSESSMENT.md) · [AUDIT_B1](docs/AUDIT_B1.md) · [VERIFICATION_CHECKLIST](docs/VERIFICATION_CHECKLIST.md) · [evaluation/](evaluation/README.md)
 
 ## Dependencies
 
-next, react, react-dom, zod, @fontsource/atkinson-hyperlegible (self-hosted font, SIL OFL); dev: typescript 5, eslint 9, eslint-config-next, tailwindcss 4, vitest, tsx. Verified with `npm audit` on 2026-12-13: 0 vulnerabilities.
+next, react, react-dom, zod, @google/genai, @fontsource/atkinson-hyperlegible (self-hosted font, SIL OFL); dev: @playwright/test, @axe-core/playwright, typescript 5, eslint 9, eslint-config-next, tailwindcss 4, vitest, tsx. Verified with `npm audit` on 2026-12-13: 0 vulnerabilities.

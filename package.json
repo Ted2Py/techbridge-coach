@@ -9,7 +9,10 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx scripts/evaluate.ts"
+    "eval": "tsx scripts/evaluate.mts",
+    "e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "smoke": "tsx scripts/live-smoke.mts"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",

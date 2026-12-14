@@ -60,7 +60,7 @@ export function CoachResultView({ result }: { result: CoachResult }) {
         {!result.stepVerified && <p className="mt-2 font-bold">This step is a draft and has not been verified on a real iPhone yet.</p>}
       </div>
       <p className="text-sm">
-        Source: <a className="font-bold text-info underline" href={result.source.url} target="_blank" rel="noopener noreferrer">{result.source.title}<span className="sr-only"> (opens in a new tab)</span></a>
+        Source: <a className="inline-block py-2 font-bold text-info underline" href={result.source.url} target="_blank" rel="noopener noreferrer">{result.source.title}<span className="sr-only"> (opens in a new tab)</span></a>
         {' '}· {result.source.reviewedDate ? `reviewed ${result.source.reviewedDate}` : 'not yet reviewed by the student'}
       </p>
     </section>

@@ -29,12 +29,17 @@ export default function Home() {
   const [notice, setNotice] = useState('');
   const [shotUrl, setShotUrl] = useState<string | null>(null);
   const headingRef = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
 
   useEffect(() => {
     fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode; steps: { verified: number; draft: number } }) => { setMode(d.mode); setStepCounts(d.steps); }).catch(() => setMode('unavailable'));
   }, []);
 
-  useEffect(() => { headingRef.current?.focus(); }, [phase]);
+  // Move focus to the step heading when the step CHANGES (not on first load, which would skip the skip-link).
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    headingRef.current?.focus();
+  }, [phase]);
 
   // Hold the sanitized image only in memory; revoke the URL whenever it is replaced, cleared, or the page unmounts.
   useEffect(() => () => { if (shotUrl) URL.revokeObjectURL(shotUrl); }, [shotUrl]);

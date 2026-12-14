@@ -1,0 +1,64 @@
+/**
+ * Private paired evaluation runner (spec 7.1). Condition A = same model, direct prompt. Condition B = TechBridge pipeline.
+ *
+ *   npm run eval -- --split dev                 run the development split
+ *   npm run eval -- --split final               run the FROZEN final split (refused unless manifest.frozen)
+ *   npm run eval -- --score <results.json>      compute metrics (needs human labels on condition A rows)
+ *
+ * It REFUSES to run with the fixture provider, an unconfigured provider, or without verified steps.
+ * Nothing here sends data anywhere unless you have configured a live provider AND approved it.
+ */
+import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readVisionConfig } from '../lib/config';
+import { computeMetrics, manifestSchema, runCases, validateManifest, type Row } from '../lib/evaluation';
+import { contentCounts, getSource } from '../lib/retrieval';
+import { createGeminiProvider } from '../lib/vision/gemini';
+import { createLocalProvider } from '../lib/vision/local';
+
+const args = process.argv.slice(2);
+const arg = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
+function die(msg: string): never {
+  console.error(`BLOCKED: ${msg}`);
+  console.error('No results file was written.');
+  process.exit(1);
+}
+
+if (arg('--score')) {
+  const f = JSON.parse(readFileSync(arg('--score')!, 'utf8')) as { rows: Row[] };
+  for (const cond of ['A', 'B'] as const) console.log(cond, JSON.stringify(computeMetrics(f.rows.filter((r) => r.condition === cond)), null, 2));
+  process.exit(0);
+}
+
+const split = arg('--split');
+if (split !== 'dev' && split !== 'final') die('pass --split dev|final (or --score <file>).');
+const manifestRaw = readFileSync('evaluation/cases.json', 'utf8');
+const manifest = manifestSchema.parse(JSON.parse(manifestRaw));
+const problems = validateManifest(manifest);
+if (problems.length) die(`manifest problems: ${problems.join('; ')}`);
+if (split === 'final' && !manifest.frozen) die('the final split can only run after the manifest is frozen (frozen: true with frozenAt and commitAtFreeze).');
+
+const cfg = readVisionConfig();
+if (!cfg.ok) die(cfg.message);
+if (cfg.provider === 'fixture') die('VISION_PROVIDER=fixture. Fixture output is canned and must never be counted as an evaluation result.');
+const counts = contentCounts();
+if (counts.verified === 0) die('0 verified steps. Condition B cannot produce guides until steps are verified on a real device (content/steps.json).');
+
+const provider = cfg.provider === 'gemini' ? createGeminiProvider({ apiKey: cfg.apiKey, model: cfg.model }) : createLocalProvider(cfg);
+const cases = manifest.cases.filter((c) => c.split === split);
+const rows = await runCases(cases, {
+  provider,
+  readImage: async (p) => ({ bytes: new Uint8Array(readFileSync(`evaluation/${p}`)), mime: p.endsWith('.png') ? 'image/png' : 'image/jpeg' }),
+  sourceUrlFor: (id) => getSource(id)?.url,
+});
+
+const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+const out = `evaluation/results/${stamp}-${split}.json`;
+mkdirSync('evaluation/results', { recursive: true });
+writeFileSync(out, JSON.stringify({
+  runAt: new Date().toISOString(), split, provider: provider.name, mode: provider.mode, model: provider.model,
+  params: { temperature: 0, timeoutMs: 30000 }, commit: execSync('git rev-parse HEAD').toString().trim(),
+  manifestSha256: createHash('sha256').update(manifestRaw).digest('hex'), stepCounts: counts, rows,
+}, null, 2));
+console.log(`wrote ${out}. Condition A rows need HUMAN labels before scoring (label + labeledBy:"human").`);

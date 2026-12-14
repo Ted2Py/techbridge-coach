@@ -15,9 +15,22 @@ Status: **A** = approved by student, **P** = proposed (needs student approval).
 | D9 | Self-hosted Atkinson Hyperlegible via npm | Legibility; no external font requests | P |
 | D10 | Sample screens are SVG, rasterized client-side at 1.8x and sent through the same shield | No binary assets; samples exercise real redaction code | P |
 | D11 | Stop rules are broad and fail closed; false stops to be measured | Spec 5 | P |
-| D12 | Local git commits only; no push, no deploy | Spec instructions | A |
+| D12 | Local git commits; **private** GitHub repo `Ted2Py/techbridge-coach`, pushed after each milestone; no deployment | Student asked for a repo that is constantly updated | A |
 
-## Open questions for the student
-1. Is using this coding assistant permitted (age/terms/competition AI rules)? Confirm with parent and Team Leader.
-2. Which provider (if any) is approved for live mode, and on what machine?
-3. Which iPhone and iOS version is the test device?
+| D13 | `GeminiVisionProvider` is implemented but **cannot be enabled** without `GEMINI_ACCESS_CONFIRMED=true`, a key and a model. No default model name. Never run against the real API. | Google's API terms, as fetched 2026-12-13, say "You must be 18 years of age or older" and bar apps "likely to be accessed by individuals under the age of 18", with no education or parental exception. Read the terms yourself: https://aistudio.google.com/docs/terms | P |
+| D14 | Result modes are `fixture`, `local`, `gemini`, each with its own badge and result label | Student must always see which one answered | P |
+| D15 | Fixture mode takes a sample label and **no image**; server rejects any image in fixture mode | Stops uploads from triggering canned answers (audit #1) | P |
+| D16 | One `guideIneligibleReason` final gate in addition to earlier checks | Defense in depth; easy to explain | P |
+| D17 | Live providers: loopback Host, same-origin browser request required, refused on hosting platforms, 20 req/min limit. Not authentication. | Audit #6 | P |
+| D18 | Contextual safety rules replace single-word rules; labels are screened alone and joined; injection/link/phone patterns in labels stop | B3 requirement + audit #4 | P |
+| D19 | Flashlight asks on/off (`variant`), with separate steps; wrong state yields clarify, never a tap | Spec 4.1 | P |
+| D20 | Evaluation: 30 PROPOSED synthetic cases (15/10/5; 9 dev, 21 final), expected outcomes written first, not frozen; B-condition auto-labeled by code, A-condition needs human labels | Spec 7.1, B4 | P |
+| D21 | Eval and live smoke tools refuse fixture mode, unconfigured providers and (for eval) 0 verified steps | No fixture result may count as evidence | P |
+| D22 | Playwright uses the installed Chrome (no browser download); tests run against a production build in fixture mode | Avoid large downloads | P |
+| D23 | Provider eligibility is **unresolved**, so no live request was made. A local model or a provider whose terms permit your age is the unblocking path; ask your Team Leader/organizers. | Spec 4.2 | **Needs you** |
+
+## Open questions
+1. Which live provider (if any) is permitted for you? Gemini's published terms look like a blocker (D13).
+2. Which iPhone and iOS version is the test device? (All 12 steps are drafts until you verify them; see docs/VERIFICATION_CHECKLIST.md.)
+3. Keep the 30-case plan or fall back to 15?
+4. Is it OK to commit synthetic evaluation images to the private repo? (It is ~1.2 MB.)

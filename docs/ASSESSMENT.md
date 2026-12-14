@@ -26,3 +26,6 @@ Next.js 16 (App Router) + TypeScript 5.9 strict + React 19 + Tailwind 4 + Zod 4 
 - **Gate A (done):** vertical slice, text-size, fixture mode, contracts, tests.
 - **Gate B:** device-verified steps for all five tasks (or documented reduction), prompt-injection/timeouts tests, repeat-step flow polish, manual browser checks, one Playwright smoke test.
 - **Gate C:** `scripts/evaluate.ts`, frozen cases, paired run if a provider is approved (else document the blocker), pilot or proxy evidence, screenshots, rubric mapping.
+
+## Update 2026-12-13 (Gate B): provider eligibility
+Google's Gemini API terms (https://aistudio.google.com/docs/terms, read 2026-12-13 via an automated fetch; re-read them yourself) state users must be 18 or older and prohibit use in apps directed to or likely to be accessed by under-18s, with no education/parent exception. This is the same concern your spec raised. Recommendation: do not run Gemini. Ask your Team Leader which provider is permitted, or use a local open-weight vision model (needs your approval to install). The code supports `local` (OpenAI-compatible, loopback) and `gemini` (blocked).
