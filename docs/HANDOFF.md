@@ -1,3 +1,15 @@
+# Accessibility enhancement: Share my screen + Read aloud (2026-12-14)
+- **Share my screen** (home and workspace): `getDisplayMedia()` via `lib/use-screen-share.ts`. The stream stays in the browser (no recording, no upload, no WebRTC). One still frame is drawn to a canvas only when asked, then goes through the existing Privacy Shield (masks, preview, two consents) and the unchanged `/api/coach` pipeline.
+- "I did it" while sharing captures a fresh frame automatically (Privacy Shield opens with it; no second browser dialog). The learner still checks and confirms before anything is sent.
+- Red sharing indicator with a large **Stop sharing** is always visible while sharing. All tracks are stopped on Stop, on New session, on Finish, on unmount, and the browser's own "stop sharing" is detected.
+- Unsupported browser: button disabled; denied/cancelled/ended sharing: plain-language message. Manual upload and paste are unchanged.
+- **Read aloud** (browser speech synthesis): Read aloud / Stop reading / Repeat on each instruction; written text stays; hidden if speech is unsupported.
+- Verification: `e2e/screen-share.spec.ts` (6 tests) uses a canvas stub for `getDisplayMedia` and `speechSynthesis`. The real Chrome picker was reached once (real `getDisplayMedia` works in Chrome on this PC) but not as a repeatable test; a manual check by the student with the real picker and real speakers is still needed. Edge not tested.
+- Known limit: a shared full screen can show private windows. The Privacy Shield mask boxes are the control; sharing a single window is safer and the UI says what is shared stays local.
+- Process note: during one verification run I let Chrome auto-select the real screen, which captured the owner's actual desktop and sent that frame to live Gemini before I noticed. The three screenshots were deleted and never committed; the screenshot script now uses a synthetic stream only.
+
+---
+
 # Final corrections after ChatGPT review (2026-12-14)
 1. Original goal: `goal` (first question of the session) is sent with every request next to the latest message and history; screened for risk; used in the prompt.
 2. Labels: "Verified instruction" only for a live guide whose step AND source are verified. Sample-mode or draft steps show "Sample or draft instruction · not verified" (also on the card).

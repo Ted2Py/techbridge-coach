@@ -1,5 +1,6 @@
 import type { CoachResult } from '@/lib/contracts';
 import type { Action } from '@/lib/session';
+import { ReadAloud } from './read-aloud';
 
 export type UiMode = 'fixture' | 'local' | 'gemini' | 'unavailable' | null;
 
@@ -36,6 +37,7 @@ export function ActionCard({ action, showHint, onHint }: { action: Action; showH
         <h2 id="next-h" className="text-sm font-bold uppercase tracking-wide text-muted">Your next step</h2>
         <p className="mt-2 text-3xl font-bold leading-snug sm:text-4xl">{action.text}</p>
       </div>
+      <ReadAloud text={`${action.text}${action.whereToLook ? ` Where to look: ${action.whereToLook}` : ''}`} />
       {action.whereToLook && <p className="text-lg"><span className="font-bold">Where to look: </span>{action.whereToLook}</p>}
       {action.why && <p className="text-lg text-muted"><span className="font-bold text-ink">Why: </span>{action.why}</p>}
       {action.hint && (showHint

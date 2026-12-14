@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionCard, ModeBadge, SideCard, type UiMode } from '@/components/coach-result';
 import { Practice } from '@/components/practice';
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
+import { ShareBar } from '@/components/share-bar';
 import { SkillCardView } from '@/components/skill-card';
 import { TeachBack, type Outcome } from '@/components/teach-back';
 import { PLATFORM_LABELS, type CoachResult, type Platform } from '@/lib/contracts';
 import { actionOf, buildSessionCard, historyFor, practiceItems, type Mark, type Turn } from '@/lib/session';
+import { useScreenShare } from '@/lib/use-screen-share';
 import { GENERAL_TIPS, suggestAssistance } from '@/lib/skill';
 
 type View = 'home' | 'workspace' | 'practice' | 'confirm' | 'card';
@@ -26,6 +28,9 @@ const SUGGESTIONS = [
 
 const Logo = () => (
   <svg aria-hidden="true" width="40" height="40" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#0e5a63" /><path d="M7 29c5-10 25-10 30 0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" /><path d="M13 29v-6M22 29v-9M31 29v-6" stroke="#ffd36b" strokeWidth="3.5" strokeLinecap="round" /></svg>
+);
+const ScreenIcon = () => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M8 20h8M12 16v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
 );
 const ImageIcon = () => (
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="9" cy="10" r="1.8" fill="currentColor" /><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
@@ -51,6 +56,7 @@ export default function Home() {
   const epoch = useRef(0);
   const inflight = useRef<AbortController | null>(null);
   const turnId = useRef(0);
+  const share = useScreenShare();
 
   useEffect(() => {
     fetch('/api/mode').then((r) => r.json()).then((d: { mode: UiMode }) => setMode(d.mode)).catch(() => setMode('unavailable'));
@@ -86,7 +92,16 @@ export default function Home() {
     inflight.current = null;
     setBusy(false);
   }
+  /** Take ONE still frame from the shared screen and open the Privacy Shield with it. Starts sharing first if needed (one browser dialog). */
+  async function captureInto(purpose: 'attach' | 'next' | 'replace') {
+    setFormError('');
+    if (!share.active && !(await share.start())) { if (purpose !== 'attach') setPanel({ purpose }); return; }
+    const file = await share.grab();
+    setPanel({ purpose, file: file ?? undefined });
+  }
+
   function newSession() {
+    share.stop();
     invalidate();
     setView('home'); setQuestion(''); setFollowup(''); setShot(null); setPanel(null); setTurns([]); setHintShown({}); setHintLevels([]); setOutcome(null); setFormError('');
   }
@@ -145,6 +160,7 @@ export default function Home() {
   }
 
   function finish() {
+    share.stop();
     invalidate();
     setView(practiceItems(turns).length ? 'practice' : 'confirm');
   }
@@ -165,6 +181,8 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-16 pt-5 sm:px-8">
+      {share.stream && <ShareBar stream={share.stream} onStop={() => share.stop('Sharing stopped. Nothing more will be captured.')} />}
+      {!share.stream && share.message && <p role="status" className="mb-4 rounded-2xl border-2 border-note bg-note-soft px-4 py-3 text-base">{share.message}</p>}
       <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
         <button type="button" className="flex items-center gap-3 rounded-xl" onClick={newSession} aria-label="TechBridge Coach, start over">
           <Logo /><span className="text-xl font-bold tracking-tight text-brand-dark">TechBridge Coach</span>
@@ -204,7 +222,10 @@ export default function Home() {
                       <button type="button" className="btn btn-ghost min-h-11 underline" onClick={() => setShot(null)}>Remove</button>
                     </div>
                   ) : (
-                    <button type="button" className="btn" onClick={() => setPanel({ purpose: 'attach' })}><ImageIcon /> Add a screenshot</button>
+                    <>
+                      <button type="button" className="btn btn-primary" disabled={!share.supported} onClick={() => void captureInto('attach')}><ScreenIcon /> Share my screen</button>
+                      <button type="button" className="btn" onClick={() => setPanel({ purpose: 'attach' })}><ImageIcon /> Add a screenshot</button>
+                    </>
                   )}
                   <div role="group" aria-label="Device" className="inline-flex rounded-xl border-2 border-line bg-paper p-1">
                     {([['auto', 'Detect'], ['windows', 'Windows'], ['ios', 'iPhone']] as const).map(([v, l]) => (
@@ -244,14 +265,22 @@ export default function Home() {
                     <img src={shot.url} alt="Your screenshot with private areas covered" className="max-h-[68vh] w-full rounded-2xl border border-line object-contain" />
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm text-muted">Private areas covered. Kept only in this tab.</p>
-                      <button type="button" className="btn" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Replace screenshot</button>
+                      <div className="flex flex-wrap gap-2">
+                        {share.active
+                          ? <button type="button" className="btn btn-primary" onClick={() => void captureInto('replace')}><ScreenIcon /> Take a new picture of my screen</button>
+                          : share.supported && <button type="button" className="btn" onClick={() => void captureInto('replace')}><ScreenIcon /> Share my screen</button>}
+                        <button type="button" className="btn" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Replace screenshot</button>
+                      </div>
                     </div>
                   </>
                 ) : (
                   <div className="grid place-items-center gap-3 rounded-2xl border-2 border-dashed border-line p-10 text-center">
                     <p className="text-xl font-bold">Show me your screen</p>
                     <p className="text-muted">A screenshot lets me point to the exact place. Press Windows + Shift + S, then Ctrl+V here.</p>
-                    <button type="button" className="btn btn-primary" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Add a screenshot</button>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {share.supported && <button type="button" className="btn btn-primary" onClick={() => void captureInto('replace')}><ScreenIcon /> {share.active ? 'Take a picture of my screen' : 'Share my screen'}</button>}
+                      <button type="button" className={share.supported ? 'btn' : 'btn btn-primary'} onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Add a screenshot</button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -276,15 +305,15 @@ export default function Home() {
                         <div role="status" className="rounded-2xl bg-brand-soft p-5">
                           <p className="text-xl font-bold text-brand-dark">Nice. You marked this step as done.</p>
                           <p className="mt-1 text-lg">Add a new screenshot so TechBridge can see what happened and find your next step.</p>
-                          <button type="button" className="btn btn-primary btn-lg mt-3" onClick={() => setPanel({ purpose: 'next' })}><ImageIcon /> Add the new screenshot</button>
+                          <button type="button" className="btn btn-primary btn-lg mt-3" onClick={() => (share.active ? void captureInto('next') : setPanel({ purpose: 'next' }))}>{share.active ? <><ScreenIcon /> Take a new picture of my screen</> : <><ImageIcon /> Add the new screenshot</>}</button>
                         </div>
                       ) : (
                         <>
                           <div className="flex flex-wrap gap-3" role="group" aria-label="What happened?">
-                            <button type="button" className="btn btn-primary btn-lg" onClick={() => { setLastMark('done'); setPanel({ purpose: 'next' }); }}>I did it</button>
+                            <button type="button" className="btn btn-primary btn-lg" onClick={() => { setLastMark('done'); if (share.active) void captureInto('next'); else setPanel({ purpose: 'next' }); }}>I did it</button>
                             <button type="button" className="btn btn-lg" onClick={() => { const t = setLastMark('unsure'); void send('I could not do that step. Please try a simpler way.', { turnsNow: t }); }}>I am stuck</button>
                           </div>
-                          <p className="text-sm text-muted">After &ldquo;I did it&rdquo;, add a new screenshot so TechBridge can see what happened. It never assumes a step worked.</p>
+                          <p className="text-sm text-muted">After &ldquo;I did it&rdquo;, TechBridge looks at your screen again ({share.active ? 'a picture is taken for you to check and cover' : 'add a new screenshot'}) to see what happened. It never assumes a step worked.</p>
                         </>
                       )}
                     </>
