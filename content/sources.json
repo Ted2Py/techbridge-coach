@@ -36,7 +36,7 @@
     "platform": "windows",
     "title": "Make text and apps bigger (Microsoft Support)",
     "url": "https://support.microsoft.com/en-us/accessibility/windows/make-text-and-apps-bigger",
-    "reviewedDate": null,
+    "reviewedDate": "2026-12-14",
     "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
   },
   {
@@ -44,7 +44,7 @@
     "platform": "windows",
     "title": "Change mouse settings (Microsoft Support)",
     "url": "https://support.microsoft.com/en-us/windows/hardware/input-devices/change-mouse-settings",
-    "reviewedDate": null,
+    "reviewedDate": "2026-12-14",
     "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
   },
   {
@@ -52,15 +52,15 @@
     "platform": "windows",
     "title": "Chapter 1: Introducing Magnifier (Microsoft Support)",
     "url": "https://support.microsoft.com/en-us/accessibility/windows/magnifier/chapter-1-introducing-magnifier",
-    "reviewedDate": null,
+    "reviewedDate": "2026-12-14",
     "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
   },
   {
     "id": "ms-tech-support-scams",
     "platform": "windows",
-    "title": "Protect yourself from tech support scams (Microsoft Support)",
-    "url": "https://support.microsoft.com/en-us/help/4013405/windows-protect-from-tech-support-scams",
-    "reviewedDate": null,
+    "title": "Protect yourself from online scams and attacks (Microsoft Support)",
+    "url": "https://support.microsoft.com/en-us/support/protect-yourself-from-online-scams-and-attacks",
+    "reviewedDate": "2026-12-14",
     "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
   }
 ]

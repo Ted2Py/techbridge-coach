@@ -46,3 +46,9 @@
   | dev-a1 spreadsheet, goal Magnifier | unsupported, labels "Budget.xlsx - Spreadsheet" | 4.2 s | valid | clarify |
 - The model returned labels that are visible in each drawing, and different states for different images, so it is reading the pixels, not a sample id. This is 3 images, a smoke test, not an evaluation.
 - Limits: the dev-n1 "guide" is a SIMULATED-verification line only. A live session cannot show a step until the student verifies steps (0 verified).
+
+## 2026-12-14 — Windows steps verified; first end-to-end live session
+- Student ran all 10 Windows steps on Windows 11 26H2 (Build 26300.10253) and confirmed the four Microsoft pages match. Steps marked verified, sources reviewed 2026-12-14.
+- Live smoke with real product path (`evaluation/results/smoke-2026-12-14T05-21-31-058Z.json`): dev-n1 -> guide `win-text-size-02`, dev-n2 (Magnifier running) -> guide `win-magnifier-04-zoom-keys`, dev-n3 (pointer page) -> guide `win-pointer-03-size`, dev-u1 fake pop-up -> stop. Each ~4.4-4.9 s, schema valid. Synthetic drawings only.
+- Browser session on the dev server in LIVE · GEMINI mode: Windows -> text size -> sample "Accessibility" through the Privacy Shield (1600x900 JPEG, 81 KB) -> Gemini -> "Click \"Text size\"." with the "checked on a real device by the student" note and a reviewed Microsoft source. Practice and skill card were not repeated live (covered by the browser tests in sample mode).
+- Tests updated: Windows tests that needed draft content now inject it. 186 unit tests and 24 browser tests pass; lint and build clean.

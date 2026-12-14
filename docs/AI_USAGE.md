@@ -24,3 +24,5 @@
 - **Student has personally verified so far:** nothing. No Windows step has been run on a real PC, no real Windows screenshot has been captured, and no live model result exists yet. Update this line as you do each.
 - **Runtime SI so far:** none until the first smoke test is run. Sample mode is a simulation and must never be described as AI output.
 - What the student should be able to explain: why the model never writes user-facing text, the final guide gate, why risk beats coaching, why popup-check can never say "safe", how the blinded scoring works.
+
+**2026-12-14:** Student personally verified the 10 Windows steps on their PC (Windows 11 26H2) and reviewed the 4 Microsoft sources. First live Gemini calls ran (gemini-3.8-flash) on synthetic drawings; real Windows screenshots have not been captured yet.

@@ -203,13 +203,18 @@ describe('Windows 11 paths', () => {
   };
   const winRun = (out: unknown, o: Over = {}) =>
     runCoach({ platform: 'windows', goal: 'win-text-size', clarification: '', image, ...o }, { provider: prov(out, o.mode), allowDraftSteps: o.allowDraft ?? true, content: o.content, timeoutMs: o.timeoutMs });
+  // The shipped Windows steps are now verified; these tests need DRAFT Windows content to exercise the draft rules.
+  const winDraft: Content = {
+    steps: DEFAULT_CONTENT.steps.map((s) => ({ ...s, status: 'draft' as const, osVerified: null, deviceVerified: null, verifiedDate: null })),
+    sources: DEFAULT_CONTENT.sources.map((s) => ({ ...s, reviewedDate: null })),
+  };
   const winVerified: Content = {
     steps: DEFAULT_CONTENT.steps.map((s) => ({ ...s, status: 'verified', osVerified: 'Win test', deviceVerified: 'PC test', verifiedDate: '2026-12-20' })),
     sources: DEFAULT_CONTENT.sources.map((s) => ({ ...s, reviewedDate: '2026-12-20' })),
   };
 
   it('guides from a Windows step with a Microsoft source (fixture + draft)', async () => {
-    const r = await winRun(win);
+    const r = await winRun(win, { content: winDraft });
     expect(r).toMatchObject({ kind: 'guide', stepId: 'win-text-size-02-open-text-size', stepVerified: false });
     if (r.kind === 'guide') expect(r.source.url).toMatch(/^https:\/\/support\.microsoft\.com\//);
   });
@@ -220,7 +225,7 @@ describe('Windows 11 paths', () => {
     expect(await winRun({ ...win, candidateStepId: 'text-size-02-open-text-size' })).not.toMatchObject({ kind: 'guide' });
   });
   it('live Windows guide needs verified steps and reviewed sources', async () => {
-    expect(await winRun(win, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
+    expect(await winRun(win, { mode: 'gemini', allowDraft: false, content: winDraft })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
     expect(await winRun(win, { mode: 'gemini', allowDraft: false, content: winVerified })).toMatchObject({ kind: 'guide', stepVerified: true });
   });
   it('risk found by the model beats coaching and links the Microsoft scam page', async () => {
@@ -229,8 +234,8 @@ describe('Windows 11 paths', () => {
     if (r.kind === 'stop') expect(r.learnMore?.url).toMatch(/support\.microsoft\.com/);
   });
   it('even with NO verified steps, a live model still screens the image: a scam screen stops, a normal one clarifies', async () => {
-    expect(await winRun({ ...win, riskFlags: ['payment'] }, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'stop' });
-    expect(await winRun(win, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
+    expect(await winRun({ ...win, riskFlags: ['payment'] }, { mode: 'gemini', allowDraft: false, content: winDraft })).toMatchObject({ kind: 'stop' });
+    expect(await winRun(win, { mode: 'gemini', allowDraft: false, content: winDraft })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
   });
   it('popup-check: stops on risk, and NEVER declares an unflagged screen safe', async () => {
     const pc = (out: unknown) => runCoach({ platform: 'windows', goal: 'popup-check', clarification: '', image }, { provider: prov(out, 'gemini'), allowDraftSteps: false });

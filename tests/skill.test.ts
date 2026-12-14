@@ -3,6 +3,10 @@ import { matchSkill } from '@/lib/intent';
 import { DEFAULT_CONTENT, type Content } from '@/lib/retrieval';
 import { buildSkillCard, hintFor, stepsForSkill, suggestAssistance } from '@/lib/skill';
 
+const drafts: Content = {
+  steps: DEFAULT_CONTENT.steps.map((s) => ({ ...s, status: 'draft' as const, osVerified: null, deviceVerified: null, verifiedDate: null })),
+  sources: DEFAULT_CONTENT.sources.map((s) => ({ ...s, reviewedDate: null })),
+};
 const verified: Content = {
   steps: DEFAULT_CONTENT.steps.map((s) => ({ ...s, status: 'verified', osVerified: 't', deviceVerified: 't', verifiedDate: '2026-12-20' })),
   sources: DEFAULT_CONTENT.sources.map((s) => ({ ...s, reviewedDate: '2026-12-20' })),
@@ -13,8 +17,8 @@ describe('skill steps, hints, card', () => {
     expect(stepsForSkill('windows', 'win-text-size', { allowDraft: true }).map((s) => s.id)).toEqual(['win-text-size-01-open-accessibility', 'win-text-size-02-open-text-size', 'win-text-size-03-drag-slider']);
   });
   it('drafts are withheld unless allowed; other platforms never leak in', () => {
-    expect(stepsForSkill('windows', 'win-text-size', { allowDraft: false })).toEqual([]);
-    expect(stepsForSkill('ios', 'win-text-size', { allowDraft: true })).toEqual([]);
+    expect(stepsForSkill('windows', 'win-text-size', { allowDraft: false }, drafts)).toEqual([]);
+    expect(stepsForSkill('ios', 'win-text-size', { allowDraft: true }, drafts)).toEqual([]);
     expect(stepsForSkill('windows', 'win-text-size', { allowDraft: false }, verified)).toHaveLength(3);
   });
   it('hints get more specific, and only the last one is the full instruction', () => {
@@ -28,15 +32,20 @@ describe('skill steps, hints, card', () => {
     expect(suggestAssistance([0, 2, 1])).toBe('With hints');
     expect(suggestAssistance([0, 3, 0])).toBe('With full help');
   });
+  it('the shipped Windows content is verified and the card says so', () => {
+    const c = buildSkillCard({ platform: 'windows', platformLabel: 'Windows 11', goal: 'win-text-size', title: 'x', assistance: 'Independent', date: 'd', allowDraft: false });
+    expect(c.verification).toBe('verified');
+    expect(c.sources.every((s) => s.reviewed)).toBe(true);
+  });
   it('card is marked draft unless every step is verified, and carries sources', () => {
     const base = { platform: 'windows' as const, platformLabel: 'Windows 11', goal: 'win-text-size' as const, title: 'Make text bigger', assistance: 'Independent' as const, date: '2026-12-14' };
-    const d = buildSkillCard({ ...base, allowDraft: true });
+    const d = buildSkillCard({ ...base, allowDraft: true, content: drafts });
     expect(d.verification).toBe('draft');
     expect(d.steps).toHaveLength(3);
     expect(d.sources[0]).toMatchObject({ reviewed: false });
     expect(buildSkillCard({ ...base, allowDraft: false, content: verified }).verification).toBe('verified');
-    expect(buildSkillCard({ ...base, allowDraft: false }).steps).toEqual([]);
-    expect(buildSkillCard({ ...base, allowDraft: true, learnerName: '  Rose  ' }).learnerName).toBe('Rose');
+    expect(buildSkillCard({ ...base, allowDraft: false, content: drafts }).steps).toEqual([]);
+    expect(buildSkillCard({ ...base, allowDraft: true, content: drafts, learnerName: '  Rose  ' }).learnerName).toBe('Rose');
   });
 });
 

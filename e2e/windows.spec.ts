@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseSampleAndAnalyze, goToConfirm, makeImage, startSession } from './helpers';
+import { chooseSampleAndAnalyze, makeImage, startSession } from './helpers';
 
 test.describe('Windows 11 (simulation in sample mode)', () => {
   test('Windows is the default platform and shows only Windows goals', async ({ page }) => {
@@ -13,19 +13,19 @@ test.describe('Windows 11 (simulation in sample mode)', () => {
     await expect(page.getByLabel('Make the mouse pointer bigger')).toHaveCount(0);
   });
 
-  test('text size: accessibility screen -> Microsoft-sourced draft step', async ({ page }) => {
+  test('text size: accessibility screen -> Microsoft-sourced verified step', async ({ page }) => {
     await startSession(page, 'Make text bigger', 'Windows 11');
     await chooseSampleAndAnalyze(page, 'Accessibility');
     await expect(page.getByText('Click "Text size".')).toBeVisible();
     await expect(page.getByRole('link', { name: /Microsoft Support/ })).toHaveAttribute('href', /^https:\/\/support\.microsoft\.com\//);
-    await expect(page.getByText(/draft and has not been verified on a real device/i)).toBeVisible();
+    await expect(page.getByText(/checked on a real device by the student/i)).toBeVisible();
   });
 
   test('pop-up check on a fake support pop-up stops and links the Microsoft scam page', async ({ page }) => {
     await startSession(page, 'Check a pop-up or warning on the screen', 'Windows 11');
     await chooseSampleAndAnalyze(page, 'Fake support pop-up');
     await expect(page.getByRole('heading', { name: /Stop\. Do not continue/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /tech support scams/i })).toHaveAttribute('href', /support\.microsoft\.com/);
+    await expect(page.getByRole('link', { name: /online scams and attacks/i })).toHaveAttribute('href', /support\.microsoft\.com/);
   });
 
   test('a stale answer cannot overwrite a newer session', async ({ page }) => {
@@ -71,7 +71,7 @@ test.describe('Windows 11 (simulation in sample mode)', () => {
     const card = page.locator('#skill-card');
     await expect(card).toContainText('Rose');
     await expect(card).toContainText('Help needed: With hints');
-    await expect(card).toContainText('DRAFT: these steps have not been verified');
+    await expect(card).not.toContainText('DRAFT');
     await expect(card).toContainText('Step 3.');
     await expect(card).toContainText('support.microsoft.com');
   });

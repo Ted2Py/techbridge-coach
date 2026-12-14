@@ -244,10 +244,10 @@
     "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
     "teachBack": "Where in Settings would you look to make things easier to see?",
     "sourceId": "ms-text-size",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-text-size-02-open-text-size",
@@ -263,10 +263,10 @@
     "volunteerNote": "Do not confuse this with Display, which changes the size of everything.",
     "teachBack": "Which choice makes only the words bigger?",
     "sourceId": "ms-text-size",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-text-size-03-drag-slider",
@@ -283,10 +283,10 @@
     "volunteerNote": "The sample text above the slider grows as they drag. Nothing changes on the PC until they click Apply. Windows may take a moment.",
     "teachBack": "Can you make the text a little bigger again and tell me what you clicked?",
     "sourceId": "ms-text-size",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-pointer-01-open-accessibility",
@@ -302,10 +302,10 @@
     "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
     "teachBack": "Where would you look to make the mouse arrow easier to see?",
     "sourceId": "ms-mouse-pointer",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-pointer-02-open-mouse-pointer",
@@ -321,10 +321,10 @@
     "volunteerNote": "This page also has pointer color choices. Size is the task today.",
     "teachBack": "Which choice changes the mouse arrow?",
     "sourceId": "ms-mouse-pointer",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-pointer-03-size",
@@ -341,10 +341,10 @@
     "volunteerNote": "The pointer grows right away as they drag. Let them stop when it is comfortable.",
     "teachBack": "Can you make the arrow a bit smaller, then bigger again?",
     "sourceId": "ms-mouse-pointer",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-magnifier-01-open-accessibility",
@@ -360,10 +360,10 @@
     "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
     "teachBack": "Where would you look for a tool that zooms in on the screen?",
     "sourceId": "ms-magnifier",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-magnifier-02-open-magnifier",
@@ -379,10 +379,10 @@
     "volunteerNote": "Magnifier zooms part of the screen like a magnifying glass.",
     "teachBack": "Which choice zooms in on the screen?",
     "sourceId": "ms-magnifier",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-magnifier-03-turn-on",
@@ -398,10 +398,10 @@
     "volunteerNote": "The screen zooms in right away and a small Magnifier toolbar appears. If they feel lost, the next step shows how to zoom out.",
     "teachBack": "Can you turn Magnifier off and on again?",
     "sourceId": "ms-magnifier",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   },
   {
     "id": "win-magnifier-04-zoom-keys",
@@ -417,9 +417,9 @@
     "volunteerNote": "To turn Magnifier off, hold the Windows key and press Esc. Check these keys on the test PC and add anything you see.",
     "teachBack": "Can you zoom in, then zoom back out?",
     "sourceId": "ms-magnifier",
-    "status": "draft",
-    "osVerified": null,
-    "deviceVerified": null,
-    "verifiedDate": null
+    "status": "verified",
+    "osVerified": "Windows 11 Version 26H2 (OS Build 26300.10253)",
+    "deviceVerified": "Student's own Windows 11 PC (model not recorded)",
+    "verifiedDate": "2026-12-14"
   }
 ]

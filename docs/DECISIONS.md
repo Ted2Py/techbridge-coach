@@ -42,7 +42,7 @@ Status: **A** = approved by student, **P** = proposed (needs student approval).
 | D34 | Assistance level is suggested from hints used but the volunteer chooses it; the card says "confirmed by the volunteer". TechBridge never claims it verified learning from a screenshot. | Honest completion | P |
 | D35 | Natural-language goals use plain keyword rules (`lib/intent.ts`), need volunteer confirmation, and return "not supported" otherwise. | Mapping without model-written guidance | P |
 | D36 | In-session progress is kept in `sessionStorage` (skill, device, step count only, never images) and offered as "Resume". | Persistence without accounts or a database | P |
-| D37 | Student's Windows version is 26H2 (their statement). It is NOT recorded as step verification: `osVerified` stays null until the student runs each step. | Never mark untested steps verified | P |
+| D37 | Student verified all 10 Windows steps on their own PC, Windows 11 Version 26H2 (Build 26300.10253, screenshot of winver shown in chat), 2026-12-14, and confirmed the 4 Microsoft pages match. Recorded in `content/steps.json` (osVerified/deviceVerified/verifiedDate) and `sources.json` (reviewedDate). PC model not recorded. iPhone steps remain drafts. Scam page URL updated to Microsoft's current page. | Verification is the student's, recorded as stated | A |
 
 ## Open questions
 1. Which live provider (if any) is permitted for you? Gemini's published terms look like a blocker (D13).

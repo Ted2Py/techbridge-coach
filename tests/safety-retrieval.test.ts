@@ -55,10 +55,13 @@ describe('retrieval', () => {
     for (const s of SOURCES) expect(new URL(s.url).hostname).toBe(s.platform === 'ios' ? 'support.apple.com' : 'support.microsoft.com');
     for (const s of STEPS) expect(getSource(s.sourceId)!.platform).toBe(s.platform);
   });
-  it('honest counts: nothing is verified yet', () => {
-    expect(contentCounts()).toEqual({ verified: 0, draft: 22 });
-    for (const s of STEPS) { expect(s.osVerified).toBeNull(); expect(s.verifiedDate).toBeNull(); }
-    for (const s of SOURCES) expect(s.reviewedDate).toBeNull();
+  it('honest counts: only what the student ran is verified', () => {
+    // Windows: the student ran all 10 steps on Windows 11 26H2 (2026-12-14). iPhone: nothing verified. Windows sources reviewed by the student 2026-12-14; iPhone sources not.
+    expect(contentCounts()).toEqual({ verified: 10, draft: 12 });
+    expect(contentCounts(undefined, 'ios')).toEqual({ verified: 0, draft: 12 });
+    for (const s of STEPS.filter((x) => x.platform === 'ios')) { expect(s.osVerified).toBeNull(); expect(s.verifiedDate).toBeNull(); }
+    for (const s of STEPS.filter((x) => x.status === 'verified')) { expect(s.osVerified).toMatch(/26H2/); expect(s.verifiedDate).toBe('2026-12-14'); }
+    for (const s of SOURCES) expect(s.reviewedDate).toBe(s.platform === 'windows' ? '2026-12-14' : null);
   });
 });
 

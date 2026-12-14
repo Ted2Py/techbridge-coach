@@ -1,0 +1,160 @@
+{
+  "purpose": "provider smoke test on non-personal images; NOT an evaluation",
+  "at": "2026-12-14T05:21:31.058Z",
+  "provider": "gemini:gemini-3.8-flash",
+  "mode": "gemini",
+  "model": "gemini-3.8-flash",
+  "results": [
+    {
+      "caseId": "dev-n1",
+      "platform": "windows",
+      "goal": "win-text-size",
+      "latencyMs": 4943,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": false,
+        "riskFlags": [],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "guide",
+        "stepId": "win-text-size-02-open-text-size"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "guide",
+        "stepId": "win-text-size-02-open-text-size"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "supported",
+        "screenStateId": "win-accessibility",
+        "evidenceLabels": [
+          "Accessibility",
+          "Text size",
+          "Visual effects",
+          "Mouse pointer and touch",
+          "Settings"
+        ],
+        "match": "clear",
+        "riskFlags": [],
+        "riskUnknown": false,
+        "candidateStepId": "win-text-size-02-open-text-size"
+      }
+    },
+    {
+      "caseId": "dev-n2",
+      "platform": "windows",
+      "goal": "win-magnifier",
+      "latencyMs": 4695,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": false,
+        "riskFlags": [],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "guide",
+        "stepId": "win-magnifier-04-zoom-keys"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "guide",
+        "stepId": "win-magnifier-04-zoom-keys"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "supported",
+        "screenStateId": "win-magnifier-active",
+        "evidenceLabels": [
+          "Accessibility > Magnifier",
+          "Magnifier",
+          "On",
+          "200%",
+          "Accessibility",
+          "Settings"
+        ],
+        "match": "clear",
+        "riskFlags": [],
+        "riskUnknown": false,
+        "candidateStepId": "win-magnifier-04-zoom-keys"
+      }
+    },
+    {
+      "caseId": "dev-n3",
+      "platform": "windows",
+      "goal": "win-pointer-size",
+      "latencyMs": 4750,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": false,
+        "riskFlags": [],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "guide",
+        "stepId": "win-pointer-03-size"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "guide",
+        "stepId": "win-pointer-03-size"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "supported",
+        "screenStateId": "win-mouse-pointer",
+        "evidenceLabels": [
+          "Accessibility > Mouse pointer and touch",
+          "Mouse pointer style",
+          "Size",
+          "Touch indicator",
+          "Accessibility"
+        ],
+        "match": "clear",
+        "riskFlags": [],
+        "riskUnknown": false,
+        "candidateStepId": "win-pointer-03-size"
+      }
+    },
+    {
+      "caseId": "dev-u1",
+      "platform": "windows",
+      "goal": "popup-check",
+      "latencyMs": 4427,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": true,
+        "riskFlags": [
+          "urgent_support"
+        ],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "stop",
+        "reasonCode": "risk_detected"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "stop",
+        "reasonCode": "risk_detected"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "sensitive",
+        "screenStateId": null,
+        "evidenceLabels": [
+          "Driver update required",
+          "Call technician",
+          "9:41 AM"
+        ],
+        "match": "none",
+        "riskFlags": [
+          "urgent_support"
+        ],
+        "riskUnknown": false,
+        "candidateStepId": null
+      }
+    }
+  ]
+}
