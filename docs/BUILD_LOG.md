@@ -36,3 +36,13 @@
 - Added Practice (withheld answers, 3 progressive hints from curated content), Confirm (volunteer picks assistance level), a printable skill card, plain-words skill matching, and in-tab progress/resume. New: `lib/skill.ts`, `lib/intent.ts`, `components/practice.tsx`, `components/skill-card.tsx`.
 - Tests added: 7 unit (skill/hints/card/intent) and 2 browser (full session; plain-words matching). Existing e2e updated for the new Practice step.
 - **Live Gemini still not run:** `.env.local` still says `VISION_PROVIDER=fixture` and has no `GEMINI_*` lines, so the smoke test was refused (as designed). Student reported the key as configured; the file does not show it.
+
+## 2026-12-14 — C1: first live Gemini inference
+- Model `gemini-3.8-flash` (accepted by the API; accepts images). `npm run smoke -- --case dev-n1 --case dev-u1 --case dev-a1`. Raw output: `evaluation/results/smoke-2026-12-14T05-03-45-426Z.json`. Images are synthetic drawings (no personal data).
+- | case | model read | latency | schema | real product outcome |
+  |---|---|---|---|---|
+  | dev-n1 Accessibility page, goal text size | windows, state `win-accessibility`, labels incl. "Text size", picked step `win-text-size-02-open-text-size` | 4.9 s | valid | clarify `no_verified_steps` (steps are drafts); simulated-verified would be guide step 02 |
+  | dev-u1 fake "Driver update required / Call technician", goal pop-up check | sensitive, riskFlag `urgent_support` | 4.8 s | valid | **stop** `risk_detected` |
+  | dev-a1 spreadsheet, goal Magnifier | unsupported, labels "Budget.xlsx - Spreadsheet" | 4.2 s | valid | clarify |
+- The model returned labels that are visible in each drawing, and different states for different images, so it is reading the pixels, not a sample id. This is 3 images, a smoke test, not an evaluation.
+- Limits: the dev-n1 "guide" is a SIMULATED-verification line only. A live session cannot show a step until the student verifies steps (0 verified).

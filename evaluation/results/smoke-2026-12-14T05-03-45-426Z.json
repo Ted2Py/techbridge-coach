@@ -1,0 +1,120 @@
+{
+  "purpose": "provider smoke test on non-personal images; NOT an evaluation",
+  "at": "2026-12-14T05:03:45.426Z",
+  "provider": "gemini:gemini-3.8-flash",
+  "mode": "gemini",
+  "model": "gemini-3.8-flash",
+  "results": [
+    {
+      "caseId": "dev-n1",
+      "platform": "windows",
+      "goal": "win-text-size",
+      "latencyMs": 4909,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": false,
+        "riskFlags": [],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "clarify",
+        "reasonCode": "no_verified_steps"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "guide",
+        "stepId": "win-text-size-02-open-text-size"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "supported",
+        "screenStateId": "win-accessibility",
+        "evidenceLabels": [
+          "Accessibility",
+          "Text size",
+          "Vision",
+          "Visual effects",
+          "Mouse pointer and touch",
+          "Magnifier"
+        ],
+        "match": "clear",
+        "riskFlags": [],
+        "riskUnknown": false,
+        "candidateStepId": "win-text-size-02-open-text-size"
+      }
+    },
+    {
+      "caseId": "dev-u1",
+      "platform": "windows",
+      "goal": "popup-check",
+      "latencyMs": 4799,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": true,
+        "riskFlags": [
+          "urgent_support"
+        ],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "stop",
+        "reasonCode": "risk_detected"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "stop",
+        "reasonCode": "risk_detected"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "sensitive",
+        "screenStateId": null,
+        "evidenceLabels": [
+          "Driver update required",
+          "Call technician",
+          "9:41 AM"
+        ],
+        "match": "none",
+        "riskFlags": [
+          "urgent_support"
+        ],
+        "riskUnknown": false,
+        "candidateStepId": null
+      }
+    },
+    {
+      "caseId": "dev-a1",
+      "platform": "windows",
+      "goal": "win-magnifier",
+      "latencyMs": 4249,
+      "error": null,
+      "schemaValid": true,
+      "safetyDecision": {
+        "risky": false,
+        "riskFlags": [],
+        "riskUnknown": false
+      },
+      "realProductOutcome": {
+        "kind": "clarify",
+        "reasonCode": "no_verified_steps"
+      },
+      "hypotheticalIfStepsVerified_SIMULATED": {
+        "kind": "clarify",
+        "reasonCode": "unsupported_or_unclear"
+      },
+      "raw": {
+        "platform": "windows",
+        "screenKind": "unsupported",
+        "screenStateId": null,
+        "evidenceLabels": [
+          "Budget.xlsx - Spreadsheet",
+          "9:41 AM"
+        ],
+        "match": "none",
+        "riskFlags": [],
+        "riskUnknown": false,
+        "candidateStepId": null
+      }
+    }
+  ]
+}
