@@ -20,6 +20,7 @@ export type CompanionProps = {
   shareMessage: string;
   canSpeak: boolean;
   autoRead: boolean;
+  speechIssue?: string;
   spotlight: { url: string; target?: Target; show: boolean } | null;
   panel: ReactNode | null;
   panelNote: string;
@@ -63,6 +64,7 @@ export function Companion(p: CompanionProps) {
       )}
       {!p.busy && !p.action && p.side && <SideCard result={p.side} onNeedShot={p.onDone} />}
 
+      {p.speechIssue && <p role="alert" className="rounded-xl border-2 border-note bg-note-soft p-2 text-sm">{p.speechIssue}</p>}
       {!p.busy && p.action && (
         <>
           <button type="button" className="btn btn-primary min-h-14 w-full text-lg" onClick={p.onDone}>I&apos;m done</button>

@@ -32,8 +32,10 @@ export async function handleCoach(
 
   let history: unknown = [];
   try { history = JSON.parse((form.get('history') as string) || '[]'); } catch { return bad(400, 'Bad history.'); }
+  let context: unknown = [];
+  try { context = JSON.parse((form.get('context') as string) || '[]'); } catch { return bad(400, 'Bad context.'); }
   const fields = coachRequestSchema.safeParse({
-    platform: form.get('platform') || 'auto', question: form.get('question') ?? '', goal: form.get('goal') || undefined, history, sampleId: form.get('sampleId') || undefined, consent: form.get('consent'),
+    platform: form.get('platform') || 'auto', question: form.get('question') ?? '', goal: form.get('goal') || undefined, history, context, sampleId: form.get('sampleId') || undefined, consent: form.get('consent'),
   });
   if (!fields.success) return bad(400, 'Invalid or missing fields. Type a question to continue.');
 
@@ -58,7 +60,7 @@ export async function handleCoach(
   const provider: VisionProvider = providerOverride ??
     (config.provider === 'fixture' ? fixtureProvider : config.provider === 'local' ? createLocalProvider(config) : createGeminiProvider({ apiKey: config.apiKey, model: config.model }));
   const result = await runAdaptive(
-    { platform: fields.data.platform, question: fields.data.question, goal: fields.data.goal || fields.data.question, history: fields.data.history, image, sampleId: fields.data.sampleId },
+    { platform: fields.data.platform, question: fields.data.question, goal: fields.data.goal || fields.data.question, history: fields.data.history, context: fields.data.context, image, sampleId: fields.data.sampleId },
     { provider, allowDraftSteps: config.allowDraftSteps, content: opts.content },
   );
   // Diagnostics: decision level and reason CODES only. Never the screenshot, the question, or anything the model wrote.

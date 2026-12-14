@@ -11,7 +11,7 @@ const ctor = () => (typeof window === 'undefined' ? undefined : ((window as unkn
  * that phrase. In Chrome and Edge the browser sends the audio to its own online speech service (Google / Microsoft); TechBridge never records or stores it.
  * Buttons and typing always remain available.
  */
-export function VoiceButton({ onCommand }: { onCommand: (c: VoiceCommand) => void }) {
+export function VoiceButton({ onCommand, textOnly = false }: { onCommand: (c: VoiceCommand) => void; /** Home page: whatever is heard is only offered as TEXT for the learner to review; never treated as a command. */ textOnly?: boolean }) {
   const supported = useSyncExternalStore(() => () => undefined, () => !!ctor(), () => false);
   const [open, setOpen] = useState(false);
   const [listening, setListening] = useState(false);
@@ -27,7 +27,7 @@ export function VoiceButton({ onCommand }: { onCommand: (c: VoiceCommand) => voi
     setError(''); setHeard('');
     r.onresult = (e) => {
       const text = e.results[0]?.[0]?.transcript ?? '';
-      const cmd = parseCommand(text);
+      const cmd = textOnly ? ({ type: 'ask', text: text.trim() } as VoiceCommand) : parseCommand(text);
       if (cmd.type === 'ask') setHeard(cmd.text); else { setOpen(false); onCommand(cmd); }
     };
     r.onerror = (e) => setError(e.error === 'not-allowed' ? 'The microphone was not allowed. You can use the buttons or type instead.' : 'I could not hear that. You can try again, use the buttons, or type.');
@@ -42,12 +42,12 @@ export function VoiceButton({ onCommand }: { onCommand: (c: VoiceCommand) => voi
       <button type="button" className="btn min-h-10 px-3 text-sm" aria-expanded={open} onClick={() => (open ? cancel() : setOpen(true))}><span aria-hidden="true">🎤</span> Talk</button>
       {open && (
         <div className="rounded-xl border border-line bg-white p-3 text-sm" role="group" aria-label="Talk to TechBridge">
-          <p>This uses your microphone only while you talk, one phrase at a time. In Chrome and Edge the browser sends your voice to its own online speech service (Google or Microsoft). TechBridge does not record or keep it. You can say <em>I&apos;m done</em>, <em>I&apos;m stuck</em>, <em>Repeat</em>, or ask a question.</p>
+          <p>This uses your microphone only while you talk, one phrase at a time. In Chrome and Edge the browser sends your voice to its own online speech service (Google or Microsoft). TechBridge does not record or keep it. {textOnly ? <>Say what you would like to do. It will appear in the question box so you can read and change it before anything is sent.</> : <>You can say <em>I&apos;m done</em>, <em>I&apos;m stuck</em>, <em>Repeat</em>, or ask a question.</>}</p>
           {!heard && <button type="button" className="btn btn-primary mt-2 min-h-10" disabled={listening} onClick={start}>{listening ? 'Listening…' : 'Start listening'}</button>}
           {heard && (
             <div className="mt-2 space-y-2" role="status">
               <p>I heard: <strong>&ldquo;{heard}&rdquo;</strong></p>
-              <div className="flex gap-2"><button type="button" className="btn btn-primary min-h-10" onClick={() => { const t = heard; setHeard(''); setOpen(false); onCommand({ type: 'ask', text: t }); }}>Send question</button><button type="button" className="btn min-h-10" onClick={cancel}>Cancel</button></div>
+              <div className="flex gap-2"><button type="button" className="btn btn-primary min-h-10" onClick={() => { const t = heard; setHeard(''); setOpen(false); onCommand({ type: 'ask', text: t }); }}>{textOnly ? 'Use this text' : 'Send question'}</button><button type="button" className="btn min-h-10" onClick={cancel}>Cancel</button></div>
             </div>
           )}
           {error && <p role="alert" className="mt-2 text-stop">{error}</p>}

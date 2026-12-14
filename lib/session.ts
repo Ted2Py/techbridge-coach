@@ -1,6 +1,7 @@
 import { DEFAULT_CONTENT, getSource, STEPS, type Content } from './retrieval';
 import { hintFor } from './skill';
-import type { CoachResult, HistoryItem, Platform } from './contracts';
+import type { CoachResult, ContextItem, HistoryItem, Platform } from './contracts';
+import { scrubPrivate } from './scrub';
 import type { Mask } from './redaction';
 
 /** One exchange in a coaching session. Status is what the USER reported, never what the screen or AI implied. */
@@ -47,6 +48,33 @@ export function historyFor(turns: Turn[]): HistoryItem[] {
     .map((x) => ({ action: x.a.text.slice(0, 260), status: x.mark === 'done' ? 'done' as const : x.mark === 'skipped' ? 'skipped' as const : 'unsure' as const }));
 }
 
+/** Automatic messages the app itself sends; the history statuses already carry their meaning. */
+const AUTO_ASK = [/^I did that step\b/, /^Here is my updated screen\b/, /^I could not do that step\b/];
+const CONTEXT_MAX = 14;
+
+/**
+ * A bounded memory of the CONVERSATION (not just the actions): the original goal, everything the learner explained, the coach's clarifying
+ * questions, and the last few coaching answers. Kept in React state only, re-sent each turn, scrubbed of private-looking details, never with images.
+ * When over the bound, old coaching answers go first; the goal and the learner's own words are kept the longest.
+ */
+export function contextFor(turns: Turn[]): ContextItem[] {
+  type Entry = ContextItem & { keep: number };
+  const items: Entry[] = [];
+  turns.forEach((t, i) => {
+    if (!AUTO_ASK.some((r) => r.test(t.ask))) items.push({ role: 'user', text: scrubPrivate(t.ask).slice(0, 300), keep: i === 0 ? 3 : 2 });
+    const r = t.result;
+    if (r.kind === 'adaptive' && r.status === 'needs_clarification' && r.clarifyingQuestion) items.push({ role: 'coach', text: scrubPrivate(r.clarifyingQuestion).slice(0, 300), keep: 2 });
+    else if (r.kind === 'clarify') items.push({ role: 'coach', text: scrubPrivate(r.message).slice(0, 300), keep: 1 });
+    else if (i >= turns.length - 3) { const a = actionOf(r); if (a && a.origin !== 'private') items.push({ role: 'coach', text: `Suggested: ${scrubPrivate(a.text)}`.slice(0, 300), keep: 0 }); }
+  });
+  while (items.length > CONTEXT_MAX) {
+    const lowest = Math.min(...items.map((e) => e.keep));
+    const idx = items.findIndex((e) => e.keep === lowest);
+    items.splice(idx, 1);
+  }
+  return items.map(({ role, text }) => ({ role, text }));
+}
+
 export type CardItem = { n: number; text: string; whereToLook: string | null; why: string | null; origin: Origin; confirmed: boolean };
 export type SessionCard = {
   title: string; platformLabel: string; date: string; learnerName?: string;
@@ -83,7 +111,7 @@ export function buildSessionCard(a: {
 }
 
 /** Practice items from the steps the learner confirmed doing. Hints get stronger; the last reveals the step. */
-export type PracticeItem = { id: string; hint1: string; hint2: string; answer: string };
+export type PracticeItem = { id: string; objective: string; hint1: string; hint2: string; answer: string };
 export function practiceItems(turns: Turn[]): PracticeItem[] {
   const out: PracticeItem[] = [];
   for (const t of turns) {
@@ -92,12 +120,18 @@ export function practiceItems(turns: Turn[]): PracticeItem[] {
     if (!a || out.some((o) => o.answer === a.text)) continue;
     out.push({
       id: `t${t.id}`,
+      objective: a.why ? `Reach this goal: ${a.why.replace(/[.]+$/, '')}.` : 'Work out the next move toward your goal on your own.',
       hint1: a.hint ?? 'Think about where on the screen this would be.',
       hint2: a.whereToLook ?? 'Look carefully at the screen for the right button or setting.',
       answer: a.text,
     });
   }
   return out;
+}
+
+/** Practice items from a (generalized) lesson. Objectives come first; the instruction is only revealed as the last hint. */
+export function lessonPractice(l: { steps: { instruction: string; objective: string; hint1: string; hint2: string }[] }): PracticeItem[] {
+  return l.steps.map((x, i) => ({ id: `l${i}`, objective: x.objective, hint1: x.hint1, hint2: x.hint2, answer: x.instruction }));
 }
 
 export { STEPS };

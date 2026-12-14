@@ -96,8 +96,10 @@ export async function shareWindow(p: Page) {
 /** Finish the session: finish → practice (no hints) → confirm. */
 export async function finishToConfirm(page: Page) {
   await page.getByRole('button', { name: 'Finish session' }).click();
+  const practice = page.getByRole('button', { name: /^Practice (now|anyway)$/ });
+  if (await practice.isVisible().catch(() => false) || await practice.waitFor({ timeout: 5000 }).then(() => true).catch(() => false)) { await expect(practice).toBeEnabled({ timeout: 20_000 }); await practice.click(); }
   for (let i = 0; i < 6; i++) {
-    const done = page.getByRole('button', { name: /Learner finished this step|Finished: learner completed/ });
+    const done = page.getByRole('button', { name: /I finished (this|the last) step/ });
     if (!(await done.isVisible())) break;
     await done.click();
   }

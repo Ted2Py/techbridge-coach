@@ -5,23 +5,25 @@ import { createPortal } from 'react-dom';
 import { Companion } from '@/components/companion';
 import { SpotlightShot } from '@/components/spotlight';
 import { ActionCard, ModeBadge, SideCard, type UiMode } from '@/components/coach-result';
+import { FinishChoice } from '@/components/finish-choice';
 import { Practice } from '@/components/practice';
+import type { LessonResult } from '@/lib/lesson';
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
 import { ShareChoice } from '@/components/share-choice';
 import { ShareBar } from '@/components/share-bar';
 import { SkillCardView } from '@/components/skill-card';
 import { TeachBack, type Outcome } from '@/components/teach-back';
 import { PLATFORM_LABELS, type CoachResult, type Platform } from '@/lib/contracts';
-import { actionOf, buildSessionCard, historyFor, practiceItems, type Mark, type Turn } from '@/lib/session';
+import { actionOf, buildSessionCard, contextFor, historyFor, lessonPractice, practiceItems, type Mark, type Turn } from '@/lib/session';
 import { overlapsMask } from '@/lib/spotlight';
 import { VoiceButton } from '@/components/voice-button';
 import type { VoiceCommand } from '@/lib/voice';
-import { speak, speechSupported, spokenText, stopSpeaking } from '@/lib/speech';
+import { speak, speechSupported, spokenText, stopSpeaking, warmUp, type SpeakHandlers } from '@/lib/speech';
 import { useScreenShare } from '@/lib/use-screen-share';
 import type { Mask } from '@/lib/redaction';
 import { GENERAL_TIPS, suggestAssistance } from '@/lib/skill';
 
-type View = 'home' | 'workspace' | 'practice' | 'confirm' | 'card';
+type View = 'home' | 'workspace' | 'choice' | 'practice' | 'confirm' | 'card';
 type Shot = { blob: Blob; url: string; sampleId?: string; masks: Mask[] };
 type PanelState = { purpose: 'attach' | 'next' | 'replace'; file?: File; note?: string } | null;
 type PlatformChoice = 'auto' | Platform;
@@ -56,6 +58,9 @@ export default function Home() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [hintShown, setHintShown] = useState<Record<number, boolean>>({});
+  const [lesson, setLesson] = useState<LessonResult | null>(null);
+  const [lessonLoading, setLessonLoading] = useState(false);
+  const lessonTok = useRef(0);
   const [hintLevels, setHintLevels] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [learnerName, setLearnerName] = useState('');
@@ -72,6 +77,15 @@ export default function Home() {
   const lastHint = useRef<'window' | 'monitor'>('window');
   const [pip, setPip] = useState<Window | null>(null);
   const [autoRead, setAutoRead] = useState(false);
+  const [speechIssue, setSpeechIssue] = useState('');
+  const speechHandlers: SpeakHandlers = { onStart: () => setSpeechIssue(''), onFail: () => setSpeechIssue('Your browser could not play the voice. Please read the instruction on the screen.') };
+  /** Turning spoken instructions on is an explicit click: it primes the voices and (if there is nothing to read yet) confirms with a short phrase. */
+  function toggleAutoRead(on: boolean) {
+    setAutoRead(on); setSpeechIssue('');
+    if (!on) { stopSpeaking(); return; }
+    warmUp();
+    if (!lastActionRef.current) speak('Spoken instructions are on.', speechHandlers);
+  }
   const [showTarget, setShowTarget] = useState(true);
   const urls = useRef<string[]>([]);
   const pipSupported = useSyncExternalStore(() => () => undefined, () => 'documentPictureInPicture' in window, () => false);
@@ -134,7 +148,7 @@ export default function Home() {
   function onVoice(c: VoiceCommand) {
     if (c.type === 'done') { if (last && lastAction && last.mark === 'pending') markDone(); }
     else if (c.type === 'stuck') { if (last && lastAction) markStuck(); }
-    else if (c.type === 'repeat') speak(latestSpoken.current);
+    else if (c.type === 'repeat') speak(latestSpoken.current, speechHandlers);
     else if (c.type === 'ask') void send(c.text);
   }
   function markStuck() { const t = setLastMark('unsure'); void send('I could not do that step. Please try a simpler way.', { turnsNow: t }); }
@@ -159,7 +173,7 @@ export default function Home() {
 
   function newSession() {
     share.stop(); setConsent(null); setSharePrompt(null);
-    closeCompanion(); stopSpeaking();
+    closeCompanion(); stopSpeaking(); lessonTok.current += 1; setLesson(null); setLessonLoading(false);
     urls.current.forEach((u) => URL.revokeObjectURL(u)); urls.current = [];
     invalidate();
     setView('home'); setQuestion(''); setFollowup(''); setShot(null); setPanel(null); setTurns([]); setHintShown({}); setHintLevels([]); setOutcome(null); setFormError('');
@@ -181,6 +195,7 @@ export default function Home() {
     fd.set('question', ask);
     fd.set('goal', turnsNow[0]?.ask ?? ask);
     fd.set('history', JSON.stringify(historyFor(turnsNow)));
+    fd.set('context', JSON.stringify(contextFor(turnsNow)));
     fd.set('consent', 'true');
     if (useShot) {
       if (mode === 'fixture') fd.set('sampleId', useShot.sampleId!);
@@ -225,7 +240,16 @@ export default function Home() {
     share.stop();
     closeCompanion(); stopSpeaking();
     invalidate();
-    setView(practiceItems(turns).length ? 'practice' : 'confirm');
+    const items = practiceItems(turns);
+    if (!items.length) { setView('confirm'); return; }
+    setView('choice'); setLesson(null); setLessonLoading(true);
+    const tok = ++lessonTok.current;
+    const body = { goal: (turns[0]?.ask ?? title).slice(0, 500), context: contextFor(turns), steps: items.map((x) => x.answer.slice(0, 260)) };
+    fetch('/api/lesson', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => r.json())
+      .then((d: LessonResult | { kind: 'invalid' }) => { if (tok === lessonTok.current) setLesson(d.kind === 'lesson' ? d : null); })
+      .catch(() => { if (tok === lessonTok.current) setLesson(null); })
+      .finally(() => { if (tok === lessonTok.current) setLessonLoading(false); });
   }
 
   const last = turns[turns.length - 1];
@@ -242,7 +266,9 @@ export default function Home() {
   const latestSpoken = useRef('');
   const spokenNow = lastAction ? spokenText(lastAction.text, lastAction.whereToLook) : '';
   useEffect(() => { latestSpoken.current = spokenNow; }, [spokenNow]);
-  useEffect(() => { if (speakKey !== null) speak(spokenNow); }, [speakKey]); // eslint-disable-line react-hooks/exhaustive-deps -- speak each NEW instruction once, not on every text change
+  const lastActionRef = useRef(false);
+  useEffect(() => { lastActionRef.current = !!lastAction; }, [lastAction]);
+  useEffect(() => { if (speakKey !== null) speak(spokenNow, speechHandlers); }, [speakKey]); // eslint-disable-line react-hooks/exhaustive-deps -- speak each NEW instruction once, not on every text change
   const detected: Platform = (last && 'platform' in last.result && last.result.platform) || (platform !== 'auto' ? platform : 'windows');
   const title = (() => {
     const r = [...turns].reverse().find((t) => t.result.kind === 'adaptive' || t.result.kind === 'guide');
@@ -271,7 +297,7 @@ export default function Home() {
 
       <main id="main">
         <div ref={headingRef} tabIndex={-1} className="sr-only" aria-live="polite">
-          {view === 'home' && 'Home. Ask for help with a technology task.'}{view === 'workspace' && (busy ? 'Looking at your screen' : 'Coaching result ready')}{view === 'practice' && 'Practice'}{view === 'confirm' && 'Confirm how it went'}{view === 'card' && 'Your skill card'}
+          {view === 'home' && 'Home. Ask for help with a technology task.'}{view === 'workspace' && (busy ? 'Looking at your screen' : 'Coaching result ready')}{view === 'choice' && 'You finished. Choose what to do next'}{view === 'practice' && 'Practice'}{view === 'confirm' && 'Confirm how it went'}{view === 'card' && 'Your skill card'}
         </div>
 
         {view === 'home' && (
@@ -303,6 +329,7 @@ export default function Home() {
                       <button type="button" className="btn" onClick={() => setPanel({ purpose: 'attach' })}><ImageIcon /> Add a screenshot</button>
                     </>
                   )}
+                  <VoiceButton textOnly onCommand={(c) => { if (c.type === 'ask') { setQuestion((q) => (q.trim() ? `${q.trim()} ${c.text}` : c.text).slice(0, 500)); setFormError(''); } }} />
                   <div role="group" aria-label="Device" className="inline-flex rounded-xl border-2 border-line bg-paper p-1">
                     {([['auto', 'Detect'], ['windows', 'Windows'], ['ios', 'iPhone']] as const).map(([v, l]) => (
                       <label key={v} className={`min-h-10 cursor-pointer rounded-lg px-3 py-1.5 font-bold has-[:focus-visible]:outline-2 ${platform === v ? 'bg-brand text-white' : 'text-ink'}`}>
@@ -379,7 +406,8 @@ export default function Home() {
                   <p className="min-w-0 flex-1 text-sm text-muted">A small window that stays on top of your other programs, with your next step and buttons. For sharing, choose the <strong>window</strong> of the program you are learning, not the whole screen or this page.</p>
                 </div>
               )}
-              {canSpeak && <label className="flex items-center gap-3 text-lg"><input type="checkbox" className="h-6 w-6" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); if (!e.target.checked) stopSpeaking(); }} /> Read each new instruction aloud automatically</label>}
+              {canSpeak && <label className="flex items-center gap-3 text-lg"><input type="checkbox" className="h-6 w-6" checked={autoRead} onChange={(e) => toggleAutoRead(e.target.checked)} /> Read each new instruction aloud automatically</label>}
+              {speechIssue && <p role="alert" className="rounded-xl border-2 border-note bg-note-soft p-3 text-base">{speechIssue}</p>}
               {turns.length > 0 && <p className="rounded-2xl bg-brand-soft px-4 py-3 text-lg"><span className="font-bold text-brand-dark">You asked: </span>{turns[0]!.ask}</p>}
 
               {busy && (
@@ -461,16 +489,22 @@ export default function Home() {
           </div>
         )}
 
+        {view === 'choice' && (
+          <div className="mx-auto max-w-3xl">
+            <FinishChoice goal={title} lesson={lesson} loading={lessonLoading} onPractice={() => setView('practice')} onGuide={() => setView('card')} onFinish={newSession} />
+          </div>
+        )}
+
         {view === 'practice' && (
           <div className="mx-auto max-w-3xl">
-            <Practice steps={practiceItems(turns)} taskLabel={title} onBack={() => setView('workspace')} onDone={(h) => { setHintLevels(h); setView('confirm'); }} />
+            <Practice steps={lesson && lesson.lesson.steps.length ? lessonPractice(lesson.lesson) : practiceItems(turns)} taskLabel={lesson?.lesson.reusable ? lesson.lesson.title : title} onBack={() => setView('choice')} onDone={(h) => { setHintLevels(h); setView('confirm'); }} />
           </div>
         )}
 
         {view === 'confirm' && (
           <div className="mx-auto max-w-3xl">
             <TeachBack
-              prompt="Can you show me, in your own words, how you did that?"
+              prompt="Can you explain, in your own words, how you did that?"
               task={title} stepsShown={turns.filter((t) => actionOf(t.result)).length} mode={turns.find((t) => t.result.mode)?.result.mode ?? 'fixture'} onRestart={newSession}
               onOutcome={setOutcome} onCard={() => setView('card')}
               suggested={hintLevels.length ? suggestAssistance(hintLevels) : undefined} hintsUsed={hintLevels.filter((l) => l > 0).length}
@@ -480,9 +514,9 @@ export default function Home() {
 
         {view === 'card' && (
           <div className="space-y-5">
-            <SkillCardView card={card} name={learnerName} onName={setLearnerName} />
+            <SkillCardView card={card} name={learnerName} onName={setLearnerName} guide={lesson} />
             <div className="mx-auto flex max-w-3xl flex-wrap gap-2 print:hidden">
-              <button type="button" className="btn" onClick={() => setView('confirm')}>Back</button>
+              <button type="button" className="btn" onClick={() => setView(lesson ? 'choice' : 'confirm')}>Back</button>
               <button type="button" className="btn btn-primary" onClick={newSession}>Start a new session</button>
             </div>
           </div>
@@ -507,7 +541,7 @@ export default function Home() {
       {pip && view === 'workspace' && createPortal(
         <Companion
           action={lastAction} side={last && !lastAction ? last.result : null} busy={busy} sharing={share.active} sharingWhat={share.surface === 'monitor' ? 'entire screen' : share.surface === 'window' ? 'one window' : share.surface === 'browser' ? 'one tab' : ''} shareMessage={share.message}
-          canSpeak={canSpeak} autoRead={autoRead} onAutoRead={setAutoRead}
+          canSpeak={canSpeak} autoRead={autoRead} onAutoRead={toggleAutoRead} speechIssue={speechIssue}
           spotlight={shot && last?.shotUrl === shot.url ? { url: shot.url, target: spotTarget, show: showTarget } : null} onToggleTarget={() => setShowTarget(!showTarget)}
           panel={panel ? (
             <PrivacyShield
@@ -517,7 +551,7 @@ export default function Home() {
             />
           ) : null}
           panelNote={panel?.note || share.message} voice={<VoiceButton onCommand={onVoice} />}
-          onDone={markDone} onStuck={markStuck} onRepeat={() => speak(latestSpoken.current)} onStopReading={stopSpeaking}
+          onDone={markDone} onStuck={markStuck} onRepeat={() => { warmUp(); speak(latestSpoken.current, speechHandlers); }} onStopReading={stopSpeaking}
           onAsk={(q) => void send(q)} onFinish={finish} onBack={closeCompanion}
           onStopShare={() => share.stop('Sharing stopped. Nothing more will be captured.')} onShare={() => void captureInto('replace', pip)}
         />, pip.document.body)}

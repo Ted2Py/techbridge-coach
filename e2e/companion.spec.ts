@@ -19,7 +19,7 @@ async function stubs(page: Page, o: { delayMs?: number; label?: string; w?: numb
       return s;
     };
     (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class { text: string; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(t: string) { this.text = t; } };
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { text: string }) => { (w.__spoken as string[]).push(u.text); }, cancel: () => { (w.__cancels as number)++; } } });
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { text: string; onstart?: () => void }) => { (w.__spoken as string[]).push(u.text); u.onstart?.(); }, cancel: () => { (w.__cancels as number)++; } } });
     // Real Document PiP stays in place (a stub object cannot replace the read-only property); only record the requested size.
     const pip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: unknown) => Promise<Window> } }).documentPictureInPicture;
     if (pip) { const orig = pip.requestWindow.bind(pip); pip.requestWindow = (opt) => { w.__pipOpt = JSON.stringify(opt); return orig(opt); }; }

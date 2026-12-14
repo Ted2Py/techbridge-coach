@@ -22,7 +22,7 @@ async function stubShare(page: Page, behavior: 'ok' | 'denied' | 'unsupported' =
     };
     // Speech stub
     (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class { text: string; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(t: string) { this.text = t; } };
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { text: string }) => { w.__spoken.push(u.text); }, cancel: () => { w.__cancels++; } } });
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { text: string; onstart?: () => void }) => { w.__spoken.push(u.text); u.onstart?.(); }, cancel: () => { w.__cancels++; } } });
   }, behavior);
 }
 const get = <T,>(page: Page, k: string) => page.evaluate((key) => (window as unknown as Record<string, unknown>)[key] as T, k);
@@ -117,9 +117,9 @@ test('read aloud: speak, stop, repeat; written instruction stays visible', async
   await page.getByRole('button', { name: 'Get help' }).click();
   await expect(page.locator('#next-h + p').filter({ hasText: 'Click the Wi-Fi button (1).' })).toBeVisible();
   await page.getByRole('button', { name: /Read aloud/ }).click();
-  expect((await get<string[]>(page, '__spoken'))[0]).toContain('Click the Wi-Fi button (1).');
+  await expect.poll(async () => (await get<string[]>(page, '__spoken'))[0] ?? '').toContain('Click the Wi-Fi button (1).');
   await page.getByRole('button', { name: 'Stop reading' }).click();
   await page.getByRole('button', { name: 'Repeat' }).click();
-  expect(await get<string[]>(page, '__spoken')).toHaveLength(2);
+  await expect.poll(async () => (await get<string[]>(page, '__spoken')).length).toBe(2);
   await expect(page.locator('#next-h + p').filter({ hasText: 'Click the Wi-Fi button (1).' })).toBeVisible();
 });

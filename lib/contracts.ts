@@ -114,6 +114,9 @@ export const adaptiveOutputSchema = modelDecisionSchema.extend({
 export type AdaptiveOutput = z.infer<typeof adaptiveOutputSchema>;
 
 export const HISTORY_STATUS = ['done', 'skipped', 'unsure'] as const;
+/** Bounded conversation carried between turns (no storage; the browser re-sends it). Never images. */
+export const contextItemSchema = z.object({ role: z.enum(['user', 'coach']), text: t(300) });
+export type ContextItem = z.infer<typeof contextItemSchema>;
 export const historyItemSchema = z.object({ action: t(260), status: z.enum(HISTORY_STATUS) });
 export type HistoryItem = z.infer<typeof historyItemSchema>;
 
@@ -124,6 +127,7 @@ export const coachRequestSchema = z.object({
   /** The learner's ORIGINAL goal (first question of the session). Sent with every follow-up. */
   goal: z.string().trim().max(500).optional(),
   history: z.array(historyItemSchema).max(10),
+  context: z.array(contextItemSchema).max(14).default([]),
   sampleId: z.enum(SAMPLE_IDS).optional(),
   consent: z.literal('true'),
 });

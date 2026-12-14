@@ -23,7 +23,7 @@ test('no automated accessibility violations on every screen', async ({ page }) =
   await finishToConfirm(page);
   await expect(page.getByText(/Confirm/i).first()).toBeVisible();
   expect(await axe(page), 'confirm').toEqual([]);
-  await page.getByLabel('Independent').check();
+  await page.getByLabel('I did it on my own').check();
   await page.getByRole('button', { name: /take-home skill card/ }).click();
   await expect(page.getByRole('article', { name: /Skill card/ })).toBeVisible();
   expect(await axe(page), 'skill card').toEqual([]);

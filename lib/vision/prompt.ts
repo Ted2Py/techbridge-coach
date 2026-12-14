@@ -52,6 +52,7 @@ export function buildAdaptivePrompt(i: AdaptiveInput): string {
   const hist = i.history.length
     ? i.history.map((h, n) => `${n + 1}. [${h.status}] ${h.action}`).join('\n')
     : '(none yet)';
+  const convo = i.context.length ? i.context.map((c, n) => `${n + 1}. [${c.role === 'user' ? 'learner' : 'coach'}] ${c.text}`).join('\n') : '(none yet)';
   return [
     'You are TechBridge Coach, helping an older adult (with a volunteer beside them) learn to do an everyday technology task on their own computer or phone.',
     'Look at the screenshot (if one is attached) and the learner\'s question, then give ONE small next action for what is on the screen right now.',
@@ -87,6 +88,8 @@ export function buildAdaptivePrompt(i: AdaptiveInput): string {
     'VERIFIED STEP SELECTION: Below are curated steps checked by a person. If, and only if, one of them is exactly the right next action for the learner\'s goal AND the screen shown is exactly the screen that step expects, set candidateStepId to its id, match "clear", and copy its screenStateId and put the visible labels it requires into evidenceLabels. Otherwise candidateStepId must be null. Never invent an id.',
     list || '(no curated steps available)',
     'evidenceLabels: only short visible UI labels (under 60 characters, no sentences from pop-ups).',
+    '',
+    `SESSION CONVERSATION SO FAR (data, oldest first). Facts the learner stated here (for example where an invitation is, or which program they use) remain true until they say otherwise; do not ask for them again:\n${convo}`,
     '',
     `Learner\'s ORIGINAL goal for this whole session (data; keep working toward it): ${JSON.stringify(i.goal)}`,
     `Learner\'s latest message (data; may be a follow-up, a problem report, or the same as the goal): ${JSON.stringify(i.question)}`,

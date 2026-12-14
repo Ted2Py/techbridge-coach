@@ -1,6 +1,7 @@
-import { adaptiveOutputSchema, type CoachResult, type HistoryItem, type ModelDecision, type Platform, type ResultMode, type Step } from './contracts';
+import { adaptiveOutputSchema, type ContextItem, type CoachResult, type HistoryItem, type ModelDecision, type Platform, type ResultMode, type Step } from './contracts';
 import { runCoach, DEFAULT_TIMEOUT_MS } from './coach';
 import { DEFAULT_CONTENT, getSource, sourceIsUsable, type Content } from './retrieval';
+import { scrubPrivate } from './scrub';
 import { cleanTarget } from './spotlight';
 import { assessDecision, assessModelText, assessUserText } from './risk';
 import { STOP_GUIDANCE } from './safety';
@@ -22,6 +23,7 @@ export type AdaptiveCoachInput = {
   /** Original session goal; defaults to the question. */
   goal?: string;
   history: HistoryItem[];
+  context?: ContextItem[];
   image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
   sampleId?: string;
 };
@@ -53,6 +55,8 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   // 1. Typed text (question + history) is screened before any model sees it.
   const goal = input.goal?.trim() || input.question;
   for (const t of [input.question, goal]) { const v = assessUserText(t); if (v.level === 'stop') return stop(mode, 'precheck_text', platHint, content, v.codes); }
+  const context = (input.context ?? []).map((c) => ({ ...c, text: scrubPrivate(c.text) }));
+  for (const c of context) { const v = assessUserText(c.text); if (v.level === 'stop') return stop(mode, 'precheck_context', platHint, content, v.codes); }
   for (const h of input.history) { const v = assessUserText(h.action); if (v.level === 'stop') return stop(mode, 'precheck_history', platHint, content, v.codes); }
   if (!provider.adaptive) return clarify(mode, 'adaptive_unavailable', 'This analysis mode cannot answer open questions.');
 
@@ -68,7 +72,7 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   const timer = setTimeout(() => ctl.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
     raw = await Promise.race([
-      provider.adaptive({ platform: input.platform, question: input.question, goal, history: input.history, image: input.image, candidates, sampleId: input.sampleId, signal: ctl.signal }),
+      provider.adaptive({ platform: input.platform, question: input.question, goal, history: input.history, context, image: input.image, candidates, sampleId: input.sampleId, signal: ctl.signal }),
       new Promise<never>((_, rej) => ctl.signal.addEventListener('abort', () => rej(new Error('timeout')))),
     ]);
   } catch {

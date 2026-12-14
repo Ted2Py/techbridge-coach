@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { GOAL_LABELS } from '../contracts';
 import { adaptiveJsonSchema, buildAdaptivePrompt, buildBaselinePrompt, buildPrompt, decisionJsonSchema } from './prompt';
+import { lessonJsonSchema } from '../lesson';
 import type { VisionInput, VisionProvider } from './provider';
 
 export const GEMINI_TIMEOUT_MS = 30_000;
@@ -58,6 +59,9 @@ export function createGeminiProvider(cfg: Cfg, client?: GenAiLike): VisionProvid
     async adaptive(input) {
       // Coaching text is short and the safety gate is deterministic code, so deep reasoning is not worth 20 s of waiting.
       return generate(buildAdaptivePrompt(input), input.image, input.signal, adaptiveJsonSchema(), { thinkingConfig: { thinkingBudget: 0 } });
+    },
+    async lesson(input) {
+      return generate(input.prompt, undefined, input.signal, lessonJsonSchema(), { thinkingConfig: { thinkingBudget: 0 } });
     },
     async baseline(input) {
       return generate(buildBaselinePrompt(input.platform, GOAL_LABELS[input.goal]), input.image, input.signal, undefined);
