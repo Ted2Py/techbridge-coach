@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { chooseSampleAndAnalyze } from './helpers';
+import { chooseSampleAndAnalyze, goToConfirm } from './helpers';
 
 // Only runs when SHOTS=1. Writes docs/screenshots/*.png of the main workflow (sample mode, synthetic screens).
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to capture screenshots');
@@ -20,7 +20,7 @@ for (const [name, viewport] of [['desktop', { width: 1180, height: 800 }], ['mob
     await page.getByRole('button', { name: 'Analyze this screen' }).click();
     await page.getByText('Tap "Display & Brightness".').waitFor();
     await shot('3-guide');
-    await page.getByRole('button', { name: 'Goal achieved' }).click();
+    await goToConfirm(page);
     await page.getByLabel('With a hint').check();
     await shot('4-teach-back');
     await page.getByRole('button', { name: 'Start a new session' }).click();

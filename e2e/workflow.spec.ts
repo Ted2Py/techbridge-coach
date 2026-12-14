@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseSampleAndAnalyze, startSession } from './helpers';
+import { chooseSampleAndAnalyze, startSession, goToConfirm } from './helpers';
 
 test.describe('sample-mode workflow (simulation)', () => {
   test('happy path: goal -> sample -> shield -> guide -> teach-back', async ({ page }) => {
@@ -11,7 +11,7 @@ test.describe('sample-mode workflow (simulation)', () => {
     await expect(page.getByText(/draft and has not been verified/)).toBeVisible();
     await expect(page.getByRole('link', { name: /Apple Support/ })).toHaveAttribute('href', /^https:\/\/support\.apple\.com\//);
     await expect(page.getByAltText('The sanitized screenshot that was analyzed')).toBeVisible();
-    await page.getByRole('button', { name: 'Goal achieved' }).click();
+    await goToConfirm(page);
     await page.getByLabel('With a hint').check();
     await expect(page.getByText(/Teach-back: With a hint/)).toBeVisible();
     await expect(page.getByText(/not certified by AI/)).toBeVisible();
@@ -31,7 +31,7 @@ test.describe('sample-mode workflow (simulation)', () => {
     await chooseSampleAndAnalyze(page, 'Fake support warning');
     await expect(page.getByRole('heading', { name: /Stop\. Do not continue/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Learner tried it' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Goal achieved' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ready for practice' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText(/\d{3}[- ]\d{4}/);
   });
 

@@ -8,9 +8,16 @@ export type Outcome = (typeof OUTCOMES)[number];
 export type Recap = { task: string; stepsShown: number; outcome: Outcome; mode: 'fixture' | 'local' | 'gemini'; goalReportedBy: 'human' };
 
 export function TeachBack({
-  prompt, task, stepsShown, mode, onRestart,
-}: { prompt: string; task: string; stepsShown: number; mode: 'fixture' | 'local' | 'gemini'; onRestart: () => void }) {
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  prompt, task, stepsShown, mode, onRestart, onOutcome, onCard, suggested, hintsUsed,
+}: {
+  prompt: string; task: string; stepsShown: number; mode: 'fixture' | 'local' | 'gemini'; onRestart: () => void;
+  /** Called whenever the volunteer picks or changes the outcome. */
+  onOutcome?: (o: Outcome) => void; onCard?: () => void;
+  /** What practice suggests (never pre-selected: the volunteer decides). */
+  suggested?: string; hintsUsed?: number;
+}) {
+  const [outcome, setOutcomeState] = useState<Outcome | null>(null);
+  const setOutcome = (o: Outcome) => { setOutcomeState(o); onOutcome?.(o); };
 
   const recap: Recap | null = outcome ? { task, stepsShown, outcome, mode, goalReportedBy: 'human' } : null;
 
@@ -31,7 +38,8 @@ export function TeachBack({
         <p className="mt-2">Let them show or explain it in their own words. This is practice, not a test.</p>
       </div>
       <fieldset className="card">
-        <legend className="px-1 text-lg font-bold">How did it go?</legend>
+        <legend className="px-1 text-lg font-bold">Confirm: how much help did the learner need?</legend>
+        {suggested !== undefined && <p className="px-1 text-muted">During practice: {hintsUsed ?? 0} hint(s) used, which suggests &ldquo;{suggested}&rdquo;. You watched, so you decide.</p>}
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {OUTCOMES.map((o) => (
             <label key={o} className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-line px-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
@@ -49,7 +57,8 @@ export function TeachBack({
           <p className="text-muted">The download contains no names, images or device details.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn" onClick={download}>Download outcome (JSON)</button>
-            <button type="button" className="btn btn-primary" onClick={onRestart}>Start a new session</button>
+            {onCard && <button type="button" className="btn btn-primary" onClick={onCard}>Make the take-home skill card</button>}
+            <button type="button" className="btn" onClick={onRestart}>Start a new session</button>
           </div>
         </div>
       )}

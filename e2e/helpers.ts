@@ -71,3 +71,14 @@ export async function createPreview(page: Page) {
   const ms = Date.now() - t0;
   if (ms > 2000) console.log(`note: preview took ${ms} ms`);
 }
+
+/** From a guide result: open practice and finish every step without using any hint, landing on the Confirm screen. */
+export async function goToConfirm(page: Page) {
+  await page.getByRole('button', { name: 'Ready for practice' }).click();
+  for (let i = 0; i < 6; i++) {
+    const done = page.getByRole('button', { name: /Learner finished this step|Finished: learner completed/ });
+    if (!(await done.isVisible())) break;
+    await done.click();
+  }
+  await expect(page.getByText('Confirm: how much help did the learner need?')).toBeVisible();
+}

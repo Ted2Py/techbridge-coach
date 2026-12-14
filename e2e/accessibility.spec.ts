@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { chooseSampleAndAnalyze } from './helpers';
+import { chooseSampleAndAnalyze, goToConfirm } from './helpers';
 
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -20,7 +20,7 @@ test('no automated accessibility violations on every screen (WCAG 2.1 A/AA rules
   await page.getByRole('button', { name: 'Analyze this screen' }).click();
   await expect(page.getByText('Tap "Display & Brightness".')).toBeVisible();
   expect(await axe(page), 'guide').toEqual([]);
-  await page.getByRole('button', { name: 'Goal achieved' }).click();
+  await goToConfirm(page);
   await page.getByLabel('Independent').check();
   expect(await axe(page), 'teach-back').toEqual([]);
   await page.getByRole('button', { name: 'Start a new session' }).click();

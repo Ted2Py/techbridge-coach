@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseSampleAndAnalyze, makeImage, startSession } from './helpers';
+import { chooseSampleAndAnalyze, goToConfirm, makeImage, startSession } from './helpers';
 
 test.describe('Windows 11 (simulation in sample mode)', () => {
   test('Windows is the default platform and shows only Windows goals', async ({ page }) => {
@@ -50,5 +50,39 @@ test.describe('Windows 11 (simulation in sample mode)', () => {
       document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     }, png.toString('base64'));
     await expect(page.getByLabel('left (%)')).toBeVisible();
+  });
+
+  test('full learning session: coach -> practice with a hint -> confirm -> printable skill card', async ({ page }) => {
+    await startSession(page, 'Make text bigger', 'Windows 11');
+    await chooseSampleAndAnalyze(page, 'Accessibility');
+    await expect(page.getByText('Click "Text size".')).toBeVisible();
+    await page.getByRole('button', { name: 'Ready for practice' }).click();
+    // Practice withholds the answer until a hint is requested.
+    await expect(page.getByText('Step 1 of 3')).toBeVisible();
+    await expect(page.getByText('Click "Accessibility" in the list on the left.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show a hint' }).click();
+    await page.getByRole('button', { name: 'Show a stronger hint' }).click();
+    await expect(page.getByText(/Look for the item called "Accessibility"/)).toBeVisible();
+    for (const label of [/Learner finished this step/, /Learner finished this step/, /Finished: learner completed/]) await page.getByRole('button', { name: label }).click();
+    await expect(page.getByText(/1 hint\(s\) used, which suggests .With hints./)).toBeVisible();
+    await page.getByLabel('With a hint').check();
+    await page.getByRole('button', { name: 'Make the take-home skill card' }).click();
+    await page.getByLabel(/first name/).fill('Rose');
+    const card = page.locator('#skill-card');
+    await expect(card).toContainText('Rose');
+    await expect(card).toContainText('Help needed: With hints');
+    await expect(card).toContainText('DRAFT: these steps have not been verified');
+    await expect(card).toContainText('Step 3.');
+    await expect(card).toContainText('support.microsoft.com');
+  });
+
+  test('plain-words request maps to a supported skill, and unsupported requests are not invented', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Or say it in the learner').fill('the words are too small');
+    await page.getByRole('button', { name: 'Find the skill' }).click();
+    await expect(page.getByText(/This looks like/)).toContainText('Make text bigger');
+    await page.getByLabel('Or say it in the learner').fill('book a flight');
+    await page.getByRole('button', { name: 'Find the skill' }).click();
+    await expect(page.getByText(/does not have a skill for that yet/)).toBeVisible();
   });
 });

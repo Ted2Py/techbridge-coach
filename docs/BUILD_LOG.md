@@ -31,3 +31,8 @@
 - **Design flaw found while writing the smoke test:** with 0 verified steps the live model was never called, so a scam screen under an ordinary goal would get "no verified steps". Now the model screens the image anyway (D27).
 - Checks run after these changes: typecheck pass; lint pass; Vitest 178 passed; `next build` pass; Playwright 22 passed. `npm run smoke` and `npm run eval` have NOT been run against Gemini: no API key was configured when this was written.
 - Not done: live Gemini inference, real-device verification of any step, the 8 real screenshots, the frozen final evaluation.
+
+## 2026-12-14 — Learning workflow
+- Added Practice (withheld answers, 3 progressive hints from curated content), Confirm (volunteer picks assistance level), a printable skill card, plain-words skill matching, and in-tab progress/resume. New: `lib/skill.ts`, `lib/intent.ts`, `components/practice.tsx`, `components/skill-card.tsx`.
+- Tests added: 7 unit (skill/hints/card/intent) and 2 browser (full session; plain-words matching). Existing e2e updated for the new Practice step.
+- **Live Gemini still not run:** `.env.local` still says `VISION_PROVIDER=fixture` and has no `GEMINI_*` lines, so the smoke test was refused (as designed). Student reported the key as configured; the file does not show it.

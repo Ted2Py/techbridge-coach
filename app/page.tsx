@@ -3,15 +3,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { CoachResultView, ModeBadge, type UiMode } from '@/components/coach-result';
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
-import { TeachBack } from '@/components/teach-back';
+import { Practice } from '@/components/practice';
+import { SkillCardView } from '@/components/skill-card';
+import { TeachBack, type Outcome } from '@/components/teach-back';
+import { matchSkill } from '@/lib/intent';
+import { buildSkillCard, stepsForSkill, suggestAssistance, type SkillCard } from '@/lib/skill';
 import { buildAnalyzeForm } from '@/lib/client-form';
 import { ENABLED_TASKS, GOAL_IDS, GOAL_LABELS, GOAL_PLATFORMS, LIMITS, MODEL_ONLY_GOALS, PLATFORMS, PLATFORM_LABELS, type CoachResult, type GoalId, type Platform } from '@/lib/contracts';
 
-type Phase = 'goal' | 'shield' | 'result' | 'teachback';
+type Phase = 'goal' | 'shield' | 'result' | 'practice' | 'teachback' | 'card';
 type Mode = UiMode;
 
 const STEPS: { id: Phase; label: string }[] = [
-  { id: 'goal', label: 'Goal' }, { id: 'shield', label: 'Screenshot' }, { id: 'result', label: 'Coach' }, { id: 'teachback', label: 'Teach-back' },
+  { id: 'goal', label: 'Goal' }, { id: 'shield', label: 'Screenshot' }, { id: 'result', label: 'Coach' }, { id: 'practice', label: 'Practice' }, { id: 'teachback', label: 'Confirm' }, { id: 'card', label: 'Take home' },
 ];
 
 export default function Home() {
@@ -29,6 +33,12 @@ export default function Home() {
   const [shieldKey, setShieldKey] = useState(0);
   const [notice, setNotice] = useState('');
   const [shotUrl, setShotUrl] = useState<string | null>(null);
+  const [hintLevels, setHintLevels] = useState<number[]>([]);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [learnerName, setLearnerName] = useState('');
+  const [say, setSay] = useState('');
+  const [suggestion, setSuggestion] = useState<{ goal: GoalId | null } | null>(null);
+  const [saved, setSaved] = useState<{ platform: Platform; goal: GoalId; variant: 'on' | 'off'; stepsShown: number } | null>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
   // Stale-result protection: every new session action bumps the epoch; a response is applied only if its epoch is still current.
@@ -38,6 +48,17 @@ export default function Home() {
   useEffect(() => {
     fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode; steps: { verified: number; draft: number } }) => { setMode(d.mode); setStepCounts(d.steps); }).catch(() => setMode('unavailable'));
   }, []);
+
+  // In-session progress only (this tab, no accounts): the skill, device and how far coaching got. Never images.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('tb-progress');
+      if (raw) { const o = JSON.parse(raw); if (o && (o.platform === 'ios' || o.platform === 'windows') && GOAL_IDS.includes(o.goal) && o.stepsShown > 0) queueMicrotask(() => setSaved(o)); }
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => {
+    if (stepsShown > 0) { try { sessionStorage.setItem('tb-progress', JSON.stringify({ platform, goal, variant, stepsShown })); } catch { /* ignore */ } }
+  }, [platform, goal, variant, stepsShown]);
 
   // Move focus to the step heading when the step CHANGES (not on first load, which would skip the skip-link).
   useEffect(() => {
@@ -62,6 +83,8 @@ export default function Home() {
 
   function restart() {
     invalidateInflight();
+    try { sessionStorage.removeItem('tb-progress'); } catch { /* ignore */ }
+    setSaved(null); setHintLevels([]); setOutcome(null); setSay(''); setSuggestion(null);
     setShotUrl(null);
     setPhase('goal'); setResult(null); setLastGuide(null); setStepsShown(0); setClarification(''); setNotice(''); setShieldKey((k) => k + 1);
   }
@@ -69,6 +92,25 @@ export default function Home() {
     invalidateInflight();
     setShotUrl(null); setNotice(message); setResult(null); setShieldKey((k) => k + 1); setPhase('shield');
   }
+
+  function resume() {
+    if (!saved) return;
+    setPlatform(saved.platform); setGoal(saved.goal); setVariant(saved.variant); setStepsShown(saved.stepsShown);
+    setSaved(null); setNotice('Welcome back. Add the learner\u2019s current screen to continue. Earlier screenshots are never kept.'); setPhase('shield');
+  }
+  function findSkill() {
+    const g = matchSkill(say, platform);
+    setSuggestion({ goal: g });
+  }
+
+  const allowDraftPractice = (lastGuide?.mode ?? mode ?? 'fixture') === 'fixture';
+  const skillSteps = stepsForSkill(platform, goal, { allowDraft: allowDraftPractice, variant: goal === 'flashlight' ? variant : undefined });
+  const assistanceFor = (o: Outcome | null): SkillCard['assistance'] =>
+    o === 'Independent' ? 'Independent' : o === 'With a hint' ? 'With hints' : o === 'Needs more practice' ? 'Needs more practice' : 'Not assessed';
+  const card = buildSkillCard({
+    platform, platformLabel: PLATFORM_LABELS[platform], goal, title: GOAL_LABELS[goal], variant: goal === 'flashlight' ? variant : undefined,
+    allowDraft: allowDraftPractice, assistance: assistanceFor(outcome), date: new Date().toISOString().slice(0, 10), learnerName,
+  });
 
   async function analyze(s: Sanitized) {
     invalidateInflight();
@@ -123,9 +165,9 @@ export default function Home() {
         </ol>
       </nav>
 
-      <main id="main" className={phase === 'result' ? '' : 'max-w-3xl'}>
+      <main id="main" className={phase === 'result' ? '' : phase === 'card' ? 'max-w-4xl' : 'max-w-3xl'}>
         <div ref={headingRef} tabIndex={-1} className="sr-only" aria-live="polite">
-          {phase === 'goal' && 'Step 1: choose a goal'}{phase === 'shield' && 'Step 2: add a screenshot'}{phase === 'result' && (busy ? 'Analyzing' : 'Step 3: coaching result ready')}{phase === 'teachback' && 'Step 4: teach-back'}
+          {phase === 'goal' && 'Step 1: choose a goal'}{phase === 'shield' && 'Step 2: add a screenshot'}{phase === 'result' && (busy ? 'Analyzing' : 'Step 3: coaching result ready')}{phase === 'teachback' && 'Step 5: confirm'}{phase === 'practice' && 'Step 4: practice'}{phase === 'card' && 'Step 6: take-home skill card'}
         </div>
 
         {phase === 'goal' && (
@@ -138,6 +180,12 @@ export default function Home() {
                 <li>Screenshots can contain private information. You will cover it before anything is analyzed.</li>
               </ul>
             </div>
+            {saved && (
+              <div role="status" className="rounded-xl border-2 border-info bg-info-soft p-4">
+                <p className="font-bold">A session from this tab is still here: {PLATFORM_LABELS[saved.platform]}, {GOAL_LABELS[saved.goal]}.</p>
+                <button type="button" className="btn mt-2" onClick={resume}>Resume that session</button>
+              </div>
+            )}
             <h2 id="goal-h" className="text-2xl font-bold">What device is the learner using?</h2>
             <fieldset>
               <legend className="sr-only">Device</legend>
@@ -162,6 +210,19 @@ export default function Home() {
                 ))}
               </div>
             </fieldset>
+            <div className="card space-y-2">
+              <label htmlFor="say" className="font-bold">Or say it in the learner&rsquo;s own words</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="say" className="field max-w-md" maxLength={120} value={say} onChange={(e) => { setSay(e.target.value); setSuggestion(null); }} placeholder="for example: the words are too small" />
+                <button type="button" className="btn" onClick={findSkill} disabled={!say.trim()}>Find the skill</button>
+              </div>
+              {suggestion && (suggestion.goal ? (
+                <p role="status">This looks like <strong>{GOAL_LABELS[suggestion.goal]}</strong>. <button type="button" className="btn ml-2" onClick={() => { setGoal(suggestion.goal!); setSuggestion(null); }}>Use this skill</button></p>
+              ) : (
+                <p role="status">TechBridge does not have a skill for that yet. Please choose one from the list above. Nothing is invented.</p>
+              ))}
+              <p className="text-sm text-muted">Matched with simple word rules to the skills TechBridge already has. No AI writes the instructions. Do not type names or numbers.</p>
+            </div>
             {goal === 'flashlight' && (
               <fieldset className="card">
                 <legend className="px-1 font-bold">What should the flashlight do?</legend>
@@ -197,14 +258,14 @@ export default function Home() {
               {result.kind === 'guide' && (<>
                 <button type="button" className="btn btn-primary" onClick={() => nextScreenshot('Add a new screenshot of what the learner sees now. TechBridge never assumes the last step worked.')}>Learner tried it</button>
                 <button type="button" className="btn" onClick={() => nextScreenshot('Sorry about that. Add a new screenshot, or go back and check the goal.')}>Not the same screen</button>
-                <button type="button" className="btn" onClick={() => setPhase('teachback')}>Goal achieved</button>
+                <button type="button" className="btn" onClick={() => { setHintLevels([]); setPhase('practice'); }}>Ready for practice</button>
               </>)}
               {(result.kind === 'clarify' || result.kind === 'error') && (
                 <button type="button" className="btn btn-primary" onClick={() => nextScreenshot('Try a different or clearer screenshot.')}>Try another screenshot</button>
               )}
               <button type="button" className="btn" onClick={restart}>Start over</button>
             </div>
-            {result.kind === 'guide' && <p className="text-sm text-muted">&ldquo;Goal achieved&rdquo; is your report. TechBridge does not verify that the task worked.</p>}
+            {result.kind === 'guide' && <p className="text-sm text-muted">Next is practice with less help. TechBridge cannot see the real screen during practice, so you confirm the result yourself.</p>}
           </div>
           {shotUrl && (
             <aside aria-label="Sanitized screenshot that was analyzed" className="lg:sticky lg:top-4 lg:self-start">
@@ -217,11 +278,24 @@ export default function Home() {
           </div>
         )}
 
+        {phase === 'practice' && (
+          <Practice steps={skillSteps} taskLabel={GOAL_LABELS[goal]} onBack={() => setPhase('result')} onDone={(h) => { setHintLevels(h); setPhase('teachback'); }} />
+        )}
+
         {phase === 'teachback' && (
           <TeachBack
             prompt={lastGuide?.teachBack ?? 'Can you show me how you did that?'}
             task={`${PLATFORM_LABELS[platform]}: ${GOAL_LABELS[goal]}`} stepsShown={stepsShown} mode={lastGuide?.mode ?? 'fixture'} onRestart={restart}
+            onOutcome={setOutcome} onCard={() => setPhase('card')}
+            suggested={hintLevels.length ? suggestAssistance(hintLevels) : undefined} hintsUsed={hintLevels.filter((l) => l > 0).length}
           />
+        )}
+
+        {phase === 'card' && (
+          <div className="space-y-4">
+            <SkillCardView card={card} name={learnerName} onName={setLearnerName} />
+            <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className="btn" onClick={() => setPhase('teachback')}>Back</button><button type="button" className="btn btn-primary" onClick={restart}>Start a new session</button></div>
+          </div>
         )}
       </main>
 
