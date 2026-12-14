@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-paper: #f7f5f0;
+  --color-card: #ffffff;
+  --color-ink: #1b2430;
+  --color-muted: #4a5565;
+  --color-line: #d9d4c8;
+  --color-brand: #0e5a63;
+  --color-brand-dark: #0a444b;
+  --color-brand-soft: #e1f0f1;
+  --color-stop: #8c1c13;
+  --color-stop-soft: #fdecea;
+  --color-note: #7a4b00;
+  --color-note-soft: #fff4dc;
+  --color-info: #1d4b8f;
+  --color-info-soft: #e8f0fb;
+}
+
+html { font-size: 16px; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; }
+
+:focus-visible { outline: 3px solid #1d4b8f; outline-offset: 2px; border-radius: 4px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: .5rem 1.1rem; border-radius: 12px; font-weight: 700; border: 2px solid var(--color-brand); background: var(--color-card); color: var(--color-brand-dark); cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--color-brand-soft); }
+.btn-primary { background: var(--color-brand); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-brand-dark); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: 16px; padding: 1.25rem; }
+.field { min-height: 44px; padding: .4rem .6rem; border: 2px solid #8b8574; border-radius: 10px; background: #fff; width: 100%; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

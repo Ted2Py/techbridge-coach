@@ -1,0 +1,47 @@
+[
+  {
+    "id": "text-size-01-open-display",
+    "taskId": "text-size",
+    "screenStateId": "settings-home",
+    "expectedScreen": "The main Settings list is showing.",
+    "requiredLabels": ["Display & Brightness"],
+    "nextScreenStateId": "display-brightness",
+    "instruction": "Tap \"Display & Brightness\".",
+    "volunteerNote": "Text size lives under Display & Brightness. Scroll the Settings list if you cannot see that row.",
+    "teachBack": "Can you show me where you would tap to find the screen settings?",
+    "sourceId": "apple-display-settings",
+    "status": "draft",
+    "osVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "text-size-02-open-text-size",
+    "taskId": "text-size",
+    "screenStateId": "display-brightness",
+    "expectedScreen": "The Display & Brightness page is showing.",
+    "requiredLabels": ["Text Size"],
+    "nextScreenStateId": "text-size-slider",
+    "instruction": "Tap \"Text Size\".",
+    "volunteerNote": "Do not confuse this with \"Bold Text\" just below it. Bold Text is a separate task.",
+    "teachBack": "Which row opens the text size controls?",
+    "sourceId": "apple-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "text-size-03-drag-slider",
+    "taskId": "text-size",
+    "screenStateId": "text-size-slider",
+    "expectedScreen": "The Text Size page with a slider is showing.",
+    "requiredLabels": ["Text Size"],
+    "nextScreenStateId": null,
+    "instruction": "Drag the slider to the right until the words are easy to read.",
+    "volunteerNote": "Let the learner move the slider themselves. The sample text on the page changes as they drag. Stop when it is comfortable.",
+    "teachBack": "Can you make the text a little bigger again, and tell me how you did it?",
+    "sourceId": "apple-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "verifiedDate": null
+  }
+]
