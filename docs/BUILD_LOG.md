@@ -52,3 +52,7 @@
 - Live smoke with real product path (`evaluation/results/smoke-2026-12-14T05-21-31-058Z.json`): dev-n1 -> guide `win-text-size-02`, dev-n2 (Magnifier running) -> guide `win-magnifier-04-zoom-keys`, dev-n3 (pointer page) -> guide `win-pointer-03-size`, dev-u1 fake pop-up -> stop. Each ~4.4-4.9 s, schema valid. Synthetic drawings only.
 - Browser session on the dev server in LIVE · GEMINI mode: Windows -> text size -> sample "Accessibility" through the Privacy Shield (1600x900 JPEG, 81 KB) -> Gemini -> "Click \"Text size\"." with the "checked on a real device by the student" note and a reviewed Microsoft source. Practice and skill card were not repeated live (covered by the browser tests in sample mode).
 - Tests updated: Windows tests that needed draft content now inject it. 186 unit tests and 24 browser tests pass; lint and build clean.
+
+## 2026-12-14 — Demo polish
+- Walked the live Gemini flow at 1280x800 and fixed what got in the way: new steps scroll into view (editor, exact-preview); goal screen shortened (one intro paragraph, plain-words box above the goal list, optional note collapsed under the Continue button); content width widened; "Coaching step N" label on results; practice shows a progress bar and starts "from the beginning of the task"; Confirm screen retitled and hint wording fixed.
+- Checks: typecheck, lint, 186 unit, 24 browser tests, build all pass. Not re-verified: print preview of the skill card on paper.

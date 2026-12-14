@@ -36,10 +36,13 @@ export function Practice({ steps, taskLabel, onDone, onBack }: { steps: Step[]; 
       <div className="rounded-2xl border-4 border-brand bg-brand-soft p-6">
         <p className="text-sm font-bold uppercase tracking-wide text-brand-dark">Say to the learner</p>
         <p className="mt-2 text-3xl font-bold leading-snug">Please {taskLabel.toLowerCase()} again. Try it yourself first.</p>
-        <p className="mt-2">Let them work on the real device. Do not point or click for them. The answer stays hidden unless they ask for help.</p>
+        <p className="mt-2">They start from the beginning of the task on the real device. Do not point or click for them. The answer stays hidden unless they ask for help.</p>
       </div>
       <div className="card space-y-3" aria-live="polite">
         <p className="font-bold">Step {i + 1} of {steps.length}</p>
+        <div className="flex gap-1" aria-hidden="true">
+          {steps.map((st, k) => <span key={st.id} className={`h-2 flex-1 rounded-full ${k < i ? 'bg-brand' : k === i ? 'bg-brand/50' : 'bg-line'}`} />)}
+        </div>
         {level === 0 && <p className="text-muted">No hint used on this step yet.</p>}
         {level >= 1 && <p className="rounded-lg border-2 border-info bg-info-soft p-3"><span className="font-bold">Hint 1:</span> {hintFor(step, 1)}</p>}
         {level >= 2 && <p className="rounded-lg border-2 border-info bg-info-soft p-3"><span className="font-bold">Hint 2:</span> {hintFor(step, 2)}</p>}

@@ -165,21 +165,14 @@ export default function Home() {
         </ol>
       </nav>
 
-      <main id="main" className={phase === 'result' ? '' : phase === 'card' ? 'max-w-4xl' : 'max-w-3xl'}>
+      <main id="main" className={phase === 'result' ? '' : 'max-w-4xl'}>
         <div ref={headingRef} tabIndex={-1} className="sr-only" aria-live="polite">
           {phase === 'goal' && 'Step 1: choose a goal'}{phase === 'shield' && 'Step 2: add a screenshot'}{phase === 'result' && (busy ? 'Analyzing' : 'Step 3: coaching result ready')}{phase === 'teachback' && 'Step 5: confirm'}{phase === 'practice' && 'Step 4: practice'}{phase === 'card' && 'Step 6: take-home skill card'}
         </div>
 
         {phase === 'goal' && (
           <section aria-labelledby="goal-h" className="space-y-5">
-            <div className="rounded-xl border-2 border-line bg-card p-4">
-              <p className="font-bold">Before you start</p>
-              <ul className="mt-1 list-disc space-y-1 pl-6 text-muted">
-                <li>TechBridge is an <strong>experimental</strong> assistant. You check every suggestion against the real screen.</li>
-                <li>The learner does the tapping. You guide.</li>
-                <li>Screenshots can contain private information. You will cover it before anything is analyzed.</li>
-              </ul>
-            </div>
+            <p className="text-lg">TechBridge helps a learner <strong>learn a skill</strong>, then practice it, then take it home on a card. It is an <strong>experimental</strong> assistant: check every suggestion against the real screen. The learner does the clicking. Cover private information before anything is analyzed.</p>
             {saved && (
               <div role="status" className="rounded-xl border-2 border-info bg-info-soft p-4">
                 <p className="font-bold">A session from this tab is still here: {PLATFORM_LABELS[saved.platform]}, {GOAL_LABELS[saved.goal]}.</p>
@@ -198,18 +191,6 @@ export default function Home() {
                 ))}
               </div>
             </fieldset>
-            <h3 className="text-xl font-bold">What does the learner want to do?</h3>
-            <fieldset>
-              <legend className="sr-only">Goal</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {GOAL_IDS.filter((g) => GOAL_PLATFORMS[g].includes(platform)).map((g) => (
-                  <label key={g} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 ${goal === g ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
-                    <input type="radio" name="goal" className="h-5 w-5" checked={goal === g} onChange={() => setGoal(g)} />
-                    <span>{GOAL_LABELS[g]}{MODEL_ONLY_GOALS.includes(g) && <span className="block text-sm text-muted">TechBridge looks at the screen for warning signs</span>}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div className="card space-y-2">
               <label htmlFor="say" className="font-bold">Or say it in the learner&rsquo;s own words</label>
               <div className="flex flex-wrap gap-2">
@@ -223,6 +204,18 @@ export default function Home() {
               ))}
               <p className="text-sm text-muted">Matched with simple word rules to the skills TechBridge already has. No AI writes the instructions. Do not type names or numbers.</p>
             </div>
+            <h3 className="text-xl font-bold">What does the learner want to do?</h3>
+            <fieldset>
+              <legend className="sr-only">Goal</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {GOAL_IDS.filter((g) => GOAL_PLATFORMS[g].includes(platform)).map((g) => (
+                  <label key={g} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 ${goal === g ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
+                    <input type="radio" name="goal" className="h-5 w-5" checked={goal === g} onChange={() => setGoal(g)} />
+                    <span>{GOAL_LABELS[g]}{MODEL_ONLY_GOALS.includes(g) && <span className="block text-sm text-muted">TechBridge looks at the screen for warning signs</span>}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             {goal === 'flashlight' && (
               <fieldset className="card">
                 <legend className="px-1 font-bold">What should the flashlight do?</legend>
@@ -233,12 +226,16 @@ export default function Home() {
                 </div>
               </fieldset>
             )}
+            <button type="button" className="btn btn-primary" onClick={() => setPhase('shield')}>Continue to screenshot</button>
+            <details className="text-muted">
+              <summary className="min-h-11 cursor-pointer py-2 font-bold text-ink">Add a note (optional)</summary>
             <div>
               <label htmlFor="clar" className="font-bold">Anything else to add? (optional)</label>
               <input id="clar" className="field mt-1" maxLength={LIMITS.maxClarificationChars} value={clarification} onChange={(e) => setClarification(e.target.value)} />
               <p className="text-sm text-muted">Up to {LIMITS.maxClarificationChars} characters. Do not type names, numbers or passwords.</p>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => setPhase('shield')}>Continue to screenshot</button>
+            </details>
+
           </section>
         )}
 
@@ -253,6 +250,7 @@ export default function Home() {
         {phase === 'result' && result && (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
+            {result.kind === 'guide' && <p className="text-sm font-bold text-brand-dark">Coaching step {stepsShown} in this session · {GOAL_LABELS[goal]}</p>}
             <CoachResultView result={result} />
             <div className="flex flex-wrap gap-2" role="group" aria-label="Next actions">
               {result.kind === 'guide' && (<>

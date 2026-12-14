@@ -8,7 +8,7 @@ export function SkillCardView({ card, onName, name }: { card: SkillCard; name: s
     <section aria-labelledby="sc-h" className="space-y-4">
       <div className="space-y-2 print:hidden">
         <h2 id="sc-h" className="text-2xl font-bold">Take-home skill card</h2>
-        <label htmlFor="learner-name" className="font-bold">Learner&rsquo;s first name (optional, printed on the card only)</label>
+        <label htmlFor="learner-name" className="block font-bold">Learner&rsquo;s first name (optional, printed on the card only)</label>
         <input id="learner-name" className="field max-w-xs" maxLength={30} value={name} onChange={(e) => onName(e.target.value)} autoComplete="off" />
         <div className="flex flex-wrap gap-2 pt-1">
           <button type="button" className="btn btn-primary" onClick={() => window.print()}>Print the card</button>

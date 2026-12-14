@@ -67,6 +67,7 @@ test.describe('sample-mode workflow (simulation)', () => {
 
   test('risky typed clarification stops before analysis', async ({ page }) => {
     await page.goto('/'); await page.getByLabel('iPhone', { exact: true }).check();
+    await page.getByText('Add a note (optional)').click();
     await page.getByLabel(/Anything else to add/).fill('they asked me to read out a verification code');
     await page.getByRole('button', { name: 'Continue to screenshot' }).click();
     await chooseSampleAndAnalyze(page, 'Settings home');

@@ -46,6 +46,8 @@ export function PrivacyShield({
   const [preparing, setPreparing] = useState(false);
   const [fields, setFields] = useState({ left: '10', top: '10', width: '30', height: '10' });
   const urlRef = useRef<string | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const dropPreview = useCallback(() => {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -103,6 +105,10 @@ export function PrivacyShield({
   }
 
   // Clipboard paste: Ctrl+V anywhere on this step, or the button (needs the browser's clipboard permission).
+  // Bring each new step into view so the volunteer never has to hunt for it below the fold.
+  useEffect(() => { if (source) editorRef.current?.scrollIntoView({ block: 'start' }); }, [source]);
+  useEffect(() => { if (preview) previewRef.current?.scrollIntoView({ block: 'start' }); }, [preview]);
+
   const chooseFileRef = useRef(chooseFile);
   useEffect(() => { chooseFileRef.current = chooseFile; });
   useEffect(() => {
@@ -202,7 +208,7 @@ export function PrivacyShield({
       </fieldset>
 
       {source && (
-        <div className="card space-y-4">
+        <div ref={editorRef} className="card scroll-mt-4 space-y-4">
           <h3 className="text-lg font-bold">2. Cover private areas</h3>
           <p className="text-muted">Drag on the picture to draw a black box. Prefer the keyboard? Use the form below.</p>
           <canvas
@@ -252,7 +258,7 @@ export function PrivacyShield({
       )}
 
       {preview && (
-        <div className="card space-y-4">
+        <div ref={previewRef} className="card scroll-mt-4 space-y-4">
           <h3 className="text-lg font-bold">4. Check exactly what will be sent</h3>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={preview.url} alt="The exact sanitized image that would be sent for analysis" className="max-h-[520px] w-auto max-w-full rounded-lg border border-line" />

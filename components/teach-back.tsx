@@ -31,7 +31,7 @@ export function TeachBack({
 
   return (
     <section aria-labelledby="tb-h" className="space-y-5">
-      <h2 id="tb-h" className="text-2xl font-bold">Teach-back</h2>
+      <h2 id="tb-h" className="text-2xl font-bold">Confirm and teach back</h2>
       <div className="rounded-2xl border-4 border-brand bg-brand-soft p-6">
         <p className="text-sm font-bold uppercase tracking-wide text-brand-dark">Invite the learner to try it</p>
         <p className="mt-2 text-2xl font-bold">{prompt}</p>
@@ -39,7 +39,7 @@ export function TeachBack({
       </div>
       <fieldset className="card">
         <legend className="px-1 text-lg font-bold">Confirm: how much help did the learner need?</legend>
-        {suggested !== undefined && <p className="px-1 text-muted">During practice: {hintsUsed ?? 0} hint(s) used, which suggests &ldquo;{suggested}&rdquo;. You watched, so you decide.</p>}
+        {suggested !== undefined && <p className="px-1 text-muted">During practice: {hintsUsed === 1 ? '1 step needed a hint' : `${hintsUsed ?? 0} steps needed a hint`}, which suggests &ldquo;{suggested}&rdquo;. You watched, so you decide.</p>}
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {OUTCOMES.map((o) => (
             <label key={o} className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-line px-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">

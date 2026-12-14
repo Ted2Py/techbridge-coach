@@ -64,7 +64,7 @@ test.describe('Windows 11 (simulation in sample mode)', () => {
     await page.getByRole('button', { name: 'Show a stronger hint' }).click();
     await expect(page.getByText(/Look for the item called "Accessibility"/)).toBeVisible();
     for (const label of [/Learner finished this step/, /Learner finished this step/, /Finished: learner completed/]) await page.getByRole('button', { name: label }).click();
-    await expect(page.getByText(/1 hint\(s\) used, which suggests .With hints./)).toBeVisible();
+    await expect(page.getByText(/1 step needed a hint, which suggests/)).toBeVisible();
     await page.getByLabel('With a hint').check();
     await page.getByRole('button', { name: 'Make the take-home skill card' }).click();
     await page.getByLabel(/first name/).fill('Rose');
