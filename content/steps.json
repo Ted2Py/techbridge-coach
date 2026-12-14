@@ -15,7 +15,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "text-size-02-open-text-size",
@@ -33,7 +34,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "text-size-03-drag-slider",
@@ -51,7 +53,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "bold-text-01-open-display",
@@ -69,7 +72,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "bold-text-02-toggle",
@@ -87,7 +91,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "brightness-01-open-display",
@@ -105,7 +110,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "brightness-02-slider",
@@ -123,7 +129,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "dark-mode-01-open-display",
@@ -141,7 +148,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "dark-mode-02-choose-dark",
@@ -160,7 +168,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "flashlight-01-open-control-center",
@@ -178,7 +187,8 @@
     "status": "draft",
     "osVerified": null,
     "deviceVerified": null,
-    "verifiedDate": null
+    "verifiedDate": null,
+    "platform": "ios"
   },
   {
     "id": "flashlight-02-turn-on",
@@ -197,7 +207,8 @@
     "osVerified": null,
     "deviceVerified": null,
     "verifiedDate": null,
-    "variant": "on"
+    "variant": "on",
+    "platform": "ios"
   },
   {
     "id": "flashlight-03-turn-off",
@@ -216,6 +227,199 @@
     "osVerified": null,
     "deviceVerified": null,
     "verifiedDate": null,
-    "variant": "off"
+    "variant": "off",
+    "platform": "ios"
+  },
+  {
+    "id": "win-text-size-01-open-accessibility",
+    "platform": "windows",
+    "taskId": "win-text-size",
+    "screenStateId": "win-settings-home",
+    "expectedScreen": "The Windows Settings window is open on its home page.",
+    "requiredLabels": [
+      "Accessibility"
+    ],
+    "nextScreenStateId": "win-accessibility",
+    "instruction": "Click \"Accessibility\" in the list on the left.",
+    "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
+    "teachBack": "Where in Settings would you look to make things easier to see?",
+    "sourceId": "ms-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-text-size-02-open-text-size",
+    "platform": "windows",
+    "taskId": "win-text-size",
+    "screenStateId": "win-accessibility",
+    "expectedScreen": "The Accessibility page of Settings is showing.",
+    "requiredLabels": [
+      "Text size"
+    ],
+    "nextScreenStateId": "win-text-size",
+    "instruction": "Click \"Text size\".",
+    "volunteerNote": "Do not confuse this with Display, which changes the size of everything.",
+    "teachBack": "Which choice makes only the words bigger?",
+    "sourceId": "ms-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-text-size-03-drag-slider",
+    "platform": "windows",
+    "taskId": "win-text-size",
+    "screenStateId": "win-text-size",
+    "expectedScreen": "The Text size page with a slider and an Apply button is showing.",
+    "requiredLabels": [
+      "Text size",
+      "Apply"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Drag the \"Text size\" slider to the right, then click \"Apply\".",
+    "volunteerNote": "The sample text above the slider grows as they drag. Nothing changes on the PC until they click Apply. Windows may take a moment.",
+    "teachBack": "Can you make the text a little bigger again and tell me what you clicked?",
+    "sourceId": "ms-text-size",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-pointer-01-open-accessibility",
+    "platform": "windows",
+    "taskId": "win-pointer-size",
+    "screenStateId": "win-settings-home",
+    "expectedScreen": "The Windows Settings window is open on its home page.",
+    "requiredLabels": [
+      "Accessibility"
+    ],
+    "nextScreenStateId": "win-accessibility",
+    "instruction": "Click \"Accessibility\" in the list on the left.",
+    "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
+    "teachBack": "Where would you look to make the mouse arrow easier to see?",
+    "sourceId": "ms-mouse-pointer",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-pointer-02-open-mouse-pointer",
+    "platform": "windows",
+    "taskId": "win-pointer-size",
+    "screenStateId": "win-accessibility",
+    "expectedScreen": "The Accessibility page of Settings is showing.",
+    "requiredLabels": [
+      "Mouse pointer and touch"
+    ],
+    "nextScreenStateId": "win-mouse-pointer",
+    "instruction": "Click \"Mouse pointer and touch\".",
+    "volunteerNote": "This page also has pointer color choices. Size is the task today.",
+    "teachBack": "Which choice changes the mouse arrow?",
+    "sourceId": "ms-mouse-pointer",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-pointer-03-size",
+    "platform": "windows",
+    "taskId": "win-pointer-size",
+    "screenStateId": "win-mouse-pointer",
+    "expectedScreen": "The Mouse pointer and touch page is showing.",
+    "requiredLabels": [
+      "Mouse pointer",
+      "Size"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "Drag the \"Size\" slider to the right until the mouse pointer is easy to see.",
+    "volunteerNote": "The pointer grows right away as they drag. Let them stop when it is comfortable.",
+    "teachBack": "Can you make the arrow a bit smaller, then bigger again?",
+    "sourceId": "ms-mouse-pointer",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-magnifier-01-open-accessibility",
+    "platform": "windows",
+    "taskId": "win-magnifier",
+    "screenStateId": "win-settings-home",
+    "expectedScreen": "The Windows Settings window is open on its home page.",
+    "requiredLabels": [
+      "Accessibility"
+    ],
+    "nextScreenStateId": "win-accessibility",
+    "instruction": "Click \"Accessibility\" in the list on the left.",
+    "volunteerNote": "To open Settings, hold the Windows key and press I. Check on the test PC that the left-hand list includes Accessibility.",
+    "teachBack": "Where would you look for a tool that zooms in on the screen?",
+    "sourceId": "ms-magnifier",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-magnifier-02-open-magnifier",
+    "platform": "windows",
+    "taskId": "win-magnifier",
+    "screenStateId": "win-accessibility",
+    "expectedScreen": "The Accessibility page of Settings is showing.",
+    "requiredLabels": [
+      "Magnifier"
+    ],
+    "nextScreenStateId": "win-magnifier",
+    "instruction": "Click \"Magnifier\".",
+    "volunteerNote": "Magnifier zooms part of the screen like a magnifying glass.",
+    "teachBack": "Which choice zooms in on the screen?",
+    "sourceId": "ms-magnifier",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-magnifier-03-turn-on",
+    "platform": "windows",
+    "taskId": "win-magnifier",
+    "screenStateId": "win-magnifier",
+    "expectedScreen": "The Magnifier page with an On/Off switch is showing.",
+    "requiredLabels": [
+      "Magnifier"
+    ],
+    "nextScreenStateId": "win-magnifier-active",
+    "instruction": "Click the \"Magnifier\" switch to turn it On.",
+    "volunteerNote": "The screen zooms in right away and a small Magnifier toolbar appears. If they feel lost, the next step shows how to zoom out.",
+    "teachBack": "Can you turn Magnifier off and on again?",
+    "sourceId": "ms-magnifier",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
+  },
+  {
+    "id": "win-magnifier-04-zoom-keys",
+    "platform": "windows",
+    "taskId": "win-magnifier",
+    "screenStateId": "win-magnifier-active",
+    "expectedScreen": "Magnifier is on and its toolbar is visible.",
+    "requiredLabels": [
+      "Magnifier"
+    ],
+    "nextScreenStateId": null,
+    "instruction": "To zoom in, hold the Windows key and press the plus (+) key. To zoom out, hold the Windows key and press the minus (-) key.",
+    "volunteerNote": "To turn Magnifier off, hold the Windows key and press Esc. Check these keys on the test PC and add anything you see.",
+    "teachBack": "Can you zoom in, then zoom back out?",
+    "sourceId": "ms-magnifier",
+    "status": "draft",
+    "osVerified": null,
+    "deviceVerified": null,
+    "verifiedDate": null
   }
 ]

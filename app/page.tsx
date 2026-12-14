@@ -5,7 +5,7 @@ import { CoachResultView, ModeBadge, type UiMode } from '@/components/coach-resu
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
 import { TeachBack } from '@/components/teach-back';
 import { buildAnalyzeForm } from '@/lib/client-form';
-import { ENABLED_TASKS, GOAL_IDS, GOAL_LABELS, LIMITS, type CoachResult, type GoalId } from '@/lib/contracts';
+import { ENABLED_TASKS, GOAL_IDS, GOAL_LABELS, GOAL_PLATFORMS, LIMITS, MODEL_ONLY_GOALS, PLATFORMS, PLATFORM_LABELS, type CoachResult, type GoalId, type Platform } from '@/lib/contracts';
 
 type Phase = 'goal' | 'shield' | 'result' | 'teachback';
 type Mode = UiMode;
@@ -16,7 +16,8 @@ const STEPS: { id: Phase; label: string }[] = [
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>('goal');
-  const [goal, setGoal] = useState<GoalId>('text-size');
+  const [platform, setPlatform] = useState<Platform>('windows');
+  const [goal, setGoal] = useState<GoalId>('win-text-size');
   const [variant, setVariant] = useState<'on' | 'off'>('on');
   const [stepCounts, setStepCounts] = useState<{ verified: number; draft: number } | null>(null);
   const [clarification, setClarification] = useState('');
@@ -30,6 +31,9 @@ export default function Home() {
   const [shotUrl, setShotUrl] = useState<string | null>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
+  // Stale-result protection: every new session action bumps the epoch; a response is applied only if its epoch is still current.
+  const epoch = useRef(0);
+  const inflight = useRef<AbortController | null>(null);
 
   useEffect(() => {
     fetch('/api/mode').then((r) => r.json()).then((d: { mode: Mode; steps: { verified: number; draft: number } }) => { setMode(d.mode); setStepCounts(d.steps); }).catch(() => setMode('unavailable'));
@@ -44,31 +48,53 @@ export default function Home() {
   // Hold the sanitized image only in memory; revoke the URL whenever it is replaced, cleared, or the page unmounts.
   useEffect(() => () => { if (shotUrl) URL.revokeObjectURL(shotUrl); }, [shotUrl]);
 
+  function invalidateInflight() {
+    epoch.current += 1;
+    inflight.current?.abort();
+    inflight.current = null;
+    setBusy(false);
+  }
+
+  function choosePlatform(p: Platform) {
+    setPlatform(p);
+    setGoal(GOAL_IDS.find((g) => ENABLED_TASKS.includes(g) && GOAL_PLATFORMS[g].includes(p))!);
+  }
+
   function restart() {
+    invalidateInflight();
     setShotUrl(null);
     setPhase('goal'); setResult(null); setLastGuide(null); setStepsShown(0); setClarification(''); setNotice(''); setShieldKey((k) => k + 1);
   }
   function nextScreenshot(message: string) {
+    invalidateInflight();
     setShotUrl(null); setNotice(message); setResult(null); setShieldKey((k) => k + 1); setPhase('shield');
   }
 
   async function analyze(s: Sanitized) {
+    invalidateInflight();
+    const mine = epoch.current;
+    const ctl = new AbortController();
+    inflight.current = ctl;
     setBusy(true); setNotice('');
     setShotUrl(URL.createObjectURL(s.blob));
     const fd = buildAnalyzeForm({
       mode: mode === 'fixture' || mode === 'local' || mode === 'gemini' ? mode : 'fixture',
-      goal, variant: goal === 'flashlight' ? variant : undefined, clarification, sampleId: s.sampleId, sanitized: s.blob,
+      platform, goal, variant: goal === 'flashlight' ? variant : undefined, clarification, sampleId: s.sampleId, sanitized: s.blob,
     });
     const errMode = mode === 'local' || mode === 'gemini' ? mode : 'fixture';
+    let r: CoachResult;
     try {
-      const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+      const res = await fetch('/api/analyze', { method: 'POST', body: fd, signal: ctl.signal });
       const data = (await res.json()) as CoachResult | { kind: 'invalid'; message: string };
-      const r: CoachResult = data.kind === 'invalid' ? { kind: 'error', mode: errMode, message: data.message } : data;
-      setResult(r);
-      if (r.kind === 'guide') { setLastGuide(r); setStepsShown((n) => n + 1); }
+      r = data.kind === 'invalid' ? { kind: 'error', mode: errMode, message: data.message } : data;
     } catch {
-      setResult({ kind: 'error', mode: errMode, message: 'Could not reach the server. Check your connection and try again.' });
-    } finally { setBusy(false); setPhase('result'); }
+      r = { kind: 'error', mode: errMode, message: 'Could not reach the server. Check your connection and try again.' };
+    }
+    if (mine !== epoch.current) return; // the volunteer started over or moved on: drop this stale answer
+    inflight.current = null;
+    setResult(r);
+    if (r.kind === 'guide') { setLastGuide(r); setStepsShown((n) => n + 1); }
+    setBusy(false); setPhase('result');
   }
 
   const idx = STEPS.findIndex((s) => s.id === phase);
@@ -76,9 +102,12 @@ export default function Home() {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <div>
-          <p className="text-2xl font-bold tracking-tight text-brand-dark">TechBridge Coach</p>
-          <p className="text-muted">Help someone learn, not just fix their phone.</p>
+        <div className="flex items-center gap-3">
+          <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#0e5a63" /><path d="M7 29c5-10 25-10 30 0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" /><path d="M13 29v-6M22 29v-9M31 29v-6" stroke="#ffd36b" strokeWidth="3.5" strokeLinecap="round" /></svg>
+          <div>
+            <p className="text-2xl font-bold tracking-tight text-brand-dark">TechBridge Coach</p>
+            <p className="text-muted">Help someone learn, not just fix their phone.</p>
+          </div>
         </div>
         <ModeBadge mode={mode} />
       </header>
@@ -109,19 +138,28 @@ export default function Home() {
                 <li>Screenshots can contain private information. You will cover it before anything is analyzed.</li>
               </ul>
             </div>
-            <h2 id="goal-h" className="text-2xl font-bold">What does the learner want to do?</h2>
+            <h2 id="goal-h" className="text-2xl font-bold">What device is the learner using?</h2>
+            <fieldset>
+              <legend className="sr-only">Device</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PLATFORMS.map((p) => (
+                  <label key={p} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 font-bold ${platform === p ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
+                    <input type="radio" name="platform" className="h-5 w-5" checked={platform === p} onChange={() => choosePlatform(p)} />
+                    {PLATFORM_LABELS[p]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <h3 className="text-xl font-bold">What does the learner want to do?</h3>
             <fieldset>
               <legend className="sr-only">Goal</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {GOAL_IDS.map((g) => {
-                  const enabled = ENABLED_TASKS.includes(g) || g === 'suspicious' || g === 'not-sure';
-                  return (
-                    <label key={g} className={`flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 ${goal === g ? 'border-brand bg-brand-soft' : 'border-line bg-card'} ${enabled ? 'cursor-pointer' : 'opacity-60'}`}>
-                      <input type="radio" name="goal" className="h-5 w-5" disabled={!enabled} checked={goal === g} onChange={() => setGoal(g)} />
-                      <span>{GOAL_LABELS[g]}{!enabled && <span className="block text-sm text-muted">Coming in a later build</span>}</span>
-                    </label>
-                  );
-                })}
+                {GOAL_IDS.filter((g) => GOAL_PLATFORMS[g].includes(platform)).map((g) => (
+                  <label key={g} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 ${goal === g ? 'border-brand bg-brand-soft' : 'border-line bg-card'}`}>
+                    <input type="radio" name="goal" className="h-5 w-5" checked={goal === g} onChange={() => setGoal(g)} />
+                    <span>{GOAL_LABELS[g]}{MODEL_ONLY_GOALS.includes(g) && <span className="block text-sm text-muted">TechBridge looks at the screen for warning signs</span>}</span>
+                  </label>
+                ))}
               </div>
             </fieldset>
             {goal === 'flashlight' && (
@@ -146,7 +184,7 @@ export default function Home() {
         {phase === 'shield' && (
           <div className="space-y-4">
             {notice && <p role="status" className="rounded-xl border-2 border-info bg-info-soft p-3 text-info">{notice}</p>}
-            <PrivacyShield key={shieldKey} onAnalyze={analyze} busy={busy} mode={mode} />
+            <PrivacyShield key={shieldKey} onAnalyze={analyze} busy={busy} mode={mode} platform={platform} />
             <button type="button" className="btn" onClick={restart}>Start over</button>
           </div>
         )}
@@ -182,14 +220,14 @@ export default function Home() {
         {phase === 'teachback' && (
           <TeachBack
             prompt={lastGuide?.teachBack ?? 'Can you show me how you did that?'}
-            task={GOAL_LABELS[goal]} stepsShown={stepsShown} mode={lastGuide?.mode ?? 'fixture'} onRestart={restart}
+            task={`${PLATFORM_LABELS[platform]}: ${GOAL_LABELS[goal]}`} stepsShown={stepsShown} mode={lastGuide?.mode ?? 'fixture'} onRestart={restart}
           />
         )}
       </main>
 
       <footer className="mt-12 border-t border-line pt-4 text-sm text-muted">
         {stepCounts && <p className="mb-1">Instruction content: {stepCounts.verified} verified on a device, {stepCounts.draft} draft.</p>}
-        <p>Experimental student project. Not affiliated with or endorsed by Apple or any local program. Screenshots are processed in memory and are not stored by TechBridge. The analysis service you use has its own policies.</p>
+        <p>Experimental student project. Not affiliated with or endorsed by Apple, Microsoft, Google or any local program. Screenshots are processed in memory and are not stored by TechBridge. The analysis service you use has its own policies.</p>
       </footer>
     </div>
   );

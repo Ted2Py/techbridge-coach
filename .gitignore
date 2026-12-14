@@ -10,3 +10,7 @@ coverage/
 evaluation/results/*.private.json
 test-results/
 playwright-report/
+
+# Real Windows screenshots: student reviews for personal content before deciding to commit
+evaluation/images/real/*
+!evaluation/images/real/.gitkeep

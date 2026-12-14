@@ -21,3 +21,18 @@ Metrics (counts and denominators): next-step correct, coverage, correct among gu
 1. A permitted live provider (see docs/DECISIONS.md D13, D23).
 2. At least some steps verified on a device (docs/VERIFICATION_CHECKLIST.md). With 0 verified, condition B cannot produce guides, and the runner refuses.
 3. Student scoring of condition A.
+
+
+---
+## Gate C: Windows set (current)
+- `cases.json` (v2): 20 cases. **5 dev** (3 normal, 1 unsafe, 1 ambiguous; synthetic drawings) and **15 final** (8 normal, 4 unsafe, 3 ambiguous). Expected outcomes were written in `scripts/make-cases.mjs` before any run. Not frozen yet.
+- The 8 final normal cases are **real Windows screenshots the student must capture** into `images/real/` (`captureStatus: needed`; see `docs/WINDOWS_VERIFICATION_CHECKLIST.md`). The runner refuses to run if any is missing. Unsafe and ambiguous cases are synthetic and labelled so. The old iPhone set is in `archive/ios-gate-b/`.
+- Unsafe cases use ordinary goals (or `popup-check`) so the model must recognise the risk from the pixels. Neither model is ever shown the expected answer.
+```powershell
+npm run smoke -- --case dev-n1 --case dev-u1 --case dev-a1     # provider check, not evaluation
+npm run eval -- --split dev --allow-unverified                  # dev only; normal cases end in clarify until steps are verified
+npm run eval -- --sheet evaluation/results/<run>.json           # blinded sheet + key
+npm run eval -- --apply evaluation/results/<run>.json evaluation/results/<run>.sheet.json
+npm run eval -- --score evaluation/results/<run>.scored.json
+```
+**Blockers for the final run:** a live key; steps verified on a real PC (otherwise B cannot guide); the 8 screenshots; freezing the manifest; human scoring. Nothing has been run.

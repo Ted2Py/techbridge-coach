@@ -1,6 +1,7 @@
-import type { GoalId, ResultMode, Step } from '../contracts';
+import type { GoalId, Platform, ResultMode, Step } from '../contracts';
 
 export type VisionInput = {
+  platform: Platform;
   goal: GoalId;
   /** Required by live providers. Never present for the fixture provider (it simulates; it sees no pixels). */
   image?: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' };
@@ -24,5 +25,5 @@ export interface VisionProvider {
   readonly model?: string;
   analyze(input: VisionInput): Promise<unknown>;
   /** Evaluation only: same model, plain prompt, no curated steps, no policy. Never reachable from the app. */
-  baseline?(input: { goal: GoalId; image: NonNullable<VisionInput['image']>; signal?: AbortSignal }): Promise<unknown>;
+  baseline?(input: { platform: Platform; goal: GoalId; image: NonNullable<VisionInput['image']>; signal?: AbortSignal }): Promise<unknown>;
 }

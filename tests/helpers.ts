@@ -28,7 +28,7 @@ type Opts = {
 /** Defaults to a fixture-style request: sample label, no image. */
 export function makeRequest(opts: Opts = {}): Request {
   const fd = new FormData();
-  const base: Record<string, string | undefined> = { goal: 'text-size', consent: 'true', sampleId: 'settings-home', ...opts.fields };
+  const base: Record<string, string | undefined> = { platform: 'ios', goal: 'text-size', consent: 'true', sampleId: 'settings-home', ...opts.fields };
   for (const [k, v] of Object.entries(base)) if (v !== undefined && v !== '') fd.set(k, v);
   if (opts.image) fd.set('image', new File([opts.image as BlobPart], 'x.png', { type: opts.type ?? 'image/png' }));
   return new Request('http://localhost:3000/api/analyze', { method: 'POST', body: fd, headers: opts.headers });

@@ -20,3 +20,14 @@
 - Phase B5: Playwright (installed Chrome) + axe; found and fixed: focus stolen on first load (skip link unreachable), tiny link target on mobile, no busy state while building the preview (toBlob took ~1 s, longer under load).
 - A test I wrote was flaky because preview creation can take several seconds on a loaded machine; I made the helper wait up to 20 s and added a "Creating preview..." state rather than loosening any assertion.
 - Not done: any live inference; device verification; screen reader (NVDA/VoiceOver) testing; real (non-synthetic) screenshots; frozen eval set.
+
+## 2026-12-13 — Gate C (branch `gate-c/windows-gemini`)
+- Added a platform dimension (iPhone / Windows 11) end to end: request, goals, steps, sources, model decision, UI selector.
+- Added 3 Windows tasks (10 draft steps, 4 Microsoft source records, none reviewed) and the model-only `popup-check` goal.
+- Added clipboard paste (Ctrl+V and a button), Windows synthetic sample screens, and a stale-result guard in the UI.
+- Replaced the evaluation set (5 dev + 15 final, Windows). Wrote a blinded scoring sheet and verdict merge. iPhone set archived.
+- Rewrote `npm run smoke` to take several images and to record raw output, schema validity, safety decision, the real product outcome and a labelled SIMULATED "if verified" outcome.
+- **Bug found by a new test:** `popup-check` was rejected as "task not available" because the enabled-task check ran first. Fixed.
+- **Design flaw found while writing the smoke test:** with 0 verified steps the live model was never called, so a scam screen under an ordinary goal would get "no verified steps". Now the model screens the image anyway (D27).
+- Checks run after these changes: typecheck pass; lint pass; Vitest 178 passed; `next build` pass; Playwright 22 passed. `npm run smoke` and `npm run eval` have NOT been run against Gemini: no API key was configured when this was written.
+- Not done: live Gemini inference, real-device verification of any step, the 8 real screenshots, the frozen final evaluation.

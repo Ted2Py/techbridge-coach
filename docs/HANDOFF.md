@@ -1,3 +1,32 @@
+# Handoff — Gate C (2026-12-13), branch `gate-c/windows-gemini`
+
+**Status: C2 (Windows tasks ready for manual verification). C1 (first live Gemini inference) has NOT happened: no API key is configured yet.**
+Gate B's handoff follows, unchanged.
+
+## Test results (Windows 11, Node 24.19, Chrome), run after the last code change
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | pass |
+| `npm run lint` | pass |
+| `npm test` | **178 passed** |
+| `npm run build` | pass |
+| `npx playwright test` | **22 passed** (includes Windows flow, pop-up stop, stale result, clipboard paste, axe, mobile) |
+| `npm run smoke` / `npm run eval` | not run: no live provider configured |
+
+## What the reviewer should look at
+1. `lib/coach.ts`: platform gate, `popup-check` path, the no-steps screening (D27), final gate order.
+2. `lib/vision/prompt.ts`: what the model is told and how screenshot text is treated as untrusted.
+3. `lib/evaluation.ts` + `scripts/make-cases.mjs`: expected outcomes, blinded scoring.
+4. `app/page.tsx`: epoch/abort guard for stale results.
+Known limits: 0 steps verified; Microsoft source URLs came from a web search and need the student's review; fixture mode is a simulation; localhost checks are not authentication; Gemini terms say 18+ and the authorization is the student's statement (D24).
+
+## Needs the student
+1. Create the Gemini key and add it to `.env.local` yourself (never in chat or git).
+2. Verify the Windows steps and capture the 8 screenshots: `docs/WINDOWS_VERIFICATION_CHECKLIST.md`.
+3. Fill the blank "who confirmed" lines in `docs/AI_USAGE.md` and D24.
+
+---
+
 # Handoff — Gate B (2026-12-13)
 
 *Gate A's handoff is preserved unchanged below.*

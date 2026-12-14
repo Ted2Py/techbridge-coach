@@ -22,6 +22,7 @@ const RULES: Rule[] = [
   { code: 'urgent_support', pattern: /\b(virus|infected|hacked|malware|compromised)\b/i },
   { code: 'urgent_support', pattern: /\bcall\s+(support|now|us|this\s+number|apple|microsoft|immediately)\b|\b(tech|microsoft|apple)\s+support\s+(number|line|hotline)\b/i },
   { code: 'urgent_support', pattern: /\b(warning|alert|urgent)\b.{0,60}\b(device|iphone|phone|risk|call|immediately|account|expire|suspend)|\b(device|iphone|phone|account)\b.{0,60}\b(warning|urgent|suspended)\b/i },
+  { code: 'urgent_support', pattern: /\b(computer|pc|device|windows)\b.{0,40}\b(locked|blocked|disabled|infected|compromised|at risk)\b|\bdo\s+not\s+(restart|shut\s?down|turn\s+off|close)\b|\b(microsoft|windows|apple)\s+(support|technician|security\s+center|defender\s+alert)\b.{0,60}\b(call|contact|toll)/i },
   // --- Security changes (contextual: "turn off flashlight ... lock screen" is fine) ---
   { code: 'security_change', pattern: /\b(reset|recover|recovery|disable|turn\s+off|change|remove|bypass)\s+(of\s+)?(your\s+|the\s+)?(apple\s?id|account|passcode|face\s?id|touch\s?id|find\s?my|security|two[- ]factor)/i },
   { code: 'security_change', pattern: /\baccount\s+recovery\b|\bverify\s+(your\s+)?identity\b/i },

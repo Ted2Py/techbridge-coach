@@ -1,10 +1,28 @@
 import { z } from 'zod';
 
-export const GOAL_IDS = ['text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight', 'suspicious', 'not-sure'] as const;
+export const PLATFORMS = ['ios', 'windows'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const PLATFORM_LABELS: Record<Platform, string> = { ios: 'iPhone', windows: 'Windows 11' };
+
+export const GOAL_IDS = [
+  'text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight',
+  'win-text-size', 'win-pointer-size', 'win-magnifier',
+  'popup-check', 'suspicious', 'not-sure',
+] as const;
 export type GoalId = (typeof GOAL_IDS)[number];
 
+/** Which platforms a goal makes sense on. A goal outside the selected platform is rejected by the server. */
+export const GOAL_PLATFORMS: Record<GoalId, readonly Platform[]> = {
+  'text-size': ['ios'], 'bold-text': ['ios'], brightness: ['ios'], 'dark-mode': ['ios'], flashlight: ['ios'],
+  'win-text-size': ['windows'], 'win-pointer-size': ['windows'], 'win-magnifier': ['windows'],
+  'popup-check': ['ios', 'windows'], suspicious: ['ios', 'windows'], 'not-sure': ['ios', 'windows'],
+};
+
+/** Goals where the model looks at the screen but there is NO coaching step: it can only lead to stop or clarify. */
+export const MODEL_ONLY_GOALS: readonly GoalId[] = ['popup-check'];
+
 /** Tasks that actually have curated steps in this build (all five are DRAFT until verified on a device). */
-export const ENABLED_TASKS: readonly GoalId[] = ['text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight'];
+export const ENABLED_TASKS: readonly GoalId[] = ['text-size', 'bold-text', 'brightness', 'dark-mode', 'flashlight', 'win-text-size', 'win-pointer-size', 'win-magnifier'];
 
 export const GOAL_LABELS: Record<GoalId, string> = {
   'text-size': 'Make text bigger',
@@ -12,6 +30,10 @@ export const GOAL_LABELS: Record<GoalId, string> = {
   brightness: 'Adjust brightness',
   'dark-mode': 'Switch to Dark Mode',
   flashlight: 'Turn the flashlight on or off',
+  'win-text-size': 'Make text bigger',
+  'win-pointer-size': 'Make the mouse pointer bigger',
+  'win-magnifier': 'Turn on and use Magnifier',
+  'popup-check': 'Check a pop-up or warning on the screen',
   suspicious: 'This screen looks suspicious',
   'not-sure': 'I am not sure',
 };
@@ -28,11 +50,14 @@ export const LIMITS = {
 export const SAMPLE_IDS = [
   'settings-home', 'display-brightness', 'text-size-slider', 'home-screen',
   'control-center-flashlight-off', 'control-center-flashlight-on', 'fake-support-warning', 'blurry-unrelated',
+  'win-settings-home', 'win-accessibility', 'win-text-size', 'win-mouse-pointer', 'win-magnifier', 'win-magnifier-active',
+  'win-fake-support-popup', 'win-unrelated',
 ] as const;
 export type SampleId = (typeof SAMPLE_IDS)[number];
 
 export const requestFieldsSchema = z
   .object({
+    platform: z.enum(PLATFORMS),
     goal: z.enum(GOAL_IDS),
     clarification: z.string().max(LIMITS.maxClarificationChars).optional().default(''),
     sampleId: z.enum(SAMPLE_IDS).optional(),
@@ -43,7 +68,8 @@ export const requestFieldsSchema = z
   .refine((v) => (v.goal === 'flashlight') === (v.variant !== undefined), {
     message: 'variant is required for flashlight and not allowed otherwise',
     path: ['variant'],
-  });
+  })
+  .refine((v) => GOAL_PLATFORMS[v.goal].includes(v.platform), { message: 'goal does not belong to this platform', path: ['goal'] });
 export type RequestFields = z.infer<typeof requestFieldsSchema>;
 
 // ---------- Model output (spec section 4.3) ----------
@@ -53,6 +79,8 @@ export const RISK_FLAGS = [
 ] as const;
 
 export const modelDecisionSchema = z.strictObject({
+  /** Which operating system the model believes it sees. Must agree with the selected platform or no guide is shown. */
+  platform: z.enum(['ios', 'windows', 'other', 'unknown']),
   screenKind: z.enum(['supported', 'unsupported', 'unclear', 'sensitive']),
   screenStateId: z.string().max(64).nullable(),
   evidenceLabels: z.array(z.string().max(60)).max(12),
@@ -64,10 +92,14 @@ export const modelDecisionSchema = z.strictObject({
 export type ModelDecision = z.infer<typeof modelDecisionSchema>;
 
 // ---------- Curated content ----------
+/** Source links may only point at these official support sites. */
+export const SOURCE_HOSTS: readonly string[] = ['support.apple.com', 'support.microsoft.com'];
+
 export const sourceSchema = z.object({
   id: z.string(),
   title: z.string(),
-  url: z.url().refine((u) => new URL(u).protocol === 'https:' && new URL(u).hostname === 'support.apple.com', {
+  platform: z.enum(PLATFORMS),
+  url: z.url().refine((u) => new URL(u).protocol === 'https:' && SOURCE_HOSTS.includes(new URL(u).hostname), {
     message: 'Source URLs must be https on an allowlisted host',
   }),
   reviewedDate: z.string().nullable(),
@@ -78,6 +110,7 @@ export type Source = z.infer<typeof sourceSchema>;
 export const stepSchema = z
   .object({
   id: z.string(),
+  platform: z.enum(PLATFORMS),
   taskId: z.enum(GOAL_IDS),
   screenStateId: z.string(),
   expectedScreen: z.string(),
@@ -115,6 +148,6 @@ export type CoachResult =
       source: { title: string; url: string; reviewedDate: string | null };
       humanReviewRequired: true;
     }
-  | { kind: 'stop'; mode: ResultMode; reasonCode: string; reason: string; guidance: string[] }
+  | { kind: 'stop'; mode: ResultMode; reasonCode: string; reason: string; guidance: string[]; learnMore?: { title: string; url: string } }
   | { kind: 'clarify'; mode: ResultMode; reasonCode: string; message: string }
   | { kind: 'error'; mode: ResultMode; message: string };

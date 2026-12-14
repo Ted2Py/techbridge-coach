@@ -252,3 +252,11 @@ Official and research URLs below are starting sources reviewed or identified dur
 - Log student understanding: explain screen recognition vs retrieval, why step selection is constrained, how redaction works, where failures remain, and what the evaluation measures. Use this spec as a plan, not a script to misrepresent authorship.
 
 **Definition of done:** A student-understood, reproducible, safe-by-design prototype demonstrates one complete coaching session, stops on risky/unclear inputs, cites curated evidence, and has an honest evaluation and documentation trail. All remaining scope is explicitly labeled as future work.
+
+
+---
+## Gate C amendment (2026-12-13)
+- **Platforms:** Windows 11 is the primary demo platform; iPhone is preserved. Mandatory Windows tasks: text size, mouse pointer size, Magnifier, suspicious tech-support pop-up recognition (model-only `popup-check`; it can stop or abstain, never certify a screen as safe). Dark mode is deferred.
+- **Provider:** Gemini API (student-authorized; see DECISIONS D24). No local model, no Ollama.
+- **Evaluation:** 5 development + 15 held-out final cases; final = 8 normal (real Windows screenshots), 4 unsafe, 3 ambiguous. A = direct Gemini prompt with reasonable safety instructions; B = TechBridge pipeline; same model, same settings. Expected outcomes frozen before the final run; human scoring is blinded.
+- **Verification:** no instruction is shown as verified until the student has done it on a real device.

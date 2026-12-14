@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMEOUT_MS, guideIneligibleReason, runCoach, type CoachInput } from '@/lib/coach';
-import { modelDecisionSchema, stepSchema, type ModelDecision, type ResultMode } from '@/lib/contracts';
+import { modelDecisionSchema, requestFieldsSchema, stepSchema, type ModelDecision, type ResultMode } from '@/lib/contracts';
 import { DEFAULT_CONTENT, getCandidates, type Content } from '@/lib/retrieval';
 import { fixtureProvider } from '@/lib/vision/fixture';
 import type { VisionProvider } from '@/lib/vision/provider';
@@ -16,7 +16,7 @@ const verifiedContent: Content = {
 
 const good: ModelDecision = {
   screenKind: 'supported', screenStateId: 'display-brightness', evidenceLabels: ['Display & Brightness', 'Text Size'],
-  match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'text-size-02-open-text-size',
+  match: 'clear', riskFlags: [], riskUnknown: false, platform: 'ios', candidateStepId: 'text-size-02-open-text-size',
 };
 
 const prov = (out: unknown | (() => unknown), mode: ResultMode = 'fixture'): VisionProvider => ({
@@ -24,7 +24,7 @@ const prov = (out: unknown | (() => unknown), mode: ResultMode = 'fixture'): Vis
 });
 type Over = Partial<CoachInput> & { allowDraft?: boolean; content?: Content; mode?: ResultMode; timeoutMs?: number };
 const run = (out: unknown, o: Over = {}) =>
-  runCoach({ goal: 'text-size', clarification: '', image, ...o }, { provider: prov(out, o.mode), allowDraftSteps: o.allowDraft ?? true, content: o.content, timeoutMs: o.timeoutMs });
+  runCoach({ platform: 'ios', goal: 'text-size', clarification: '', image, ...o }, { provider: prov(out, o.mode), allowDraftSteps: o.allowDraft ?? true, content: o.content, timeoutMs: o.timeoutMs });
 
 describe('guide path', () => {
   it('returns a curated guide with source and human review flag (fixture + draft allowed)', async () => {
@@ -41,7 +41,7 @@ describe('guide path', () => {
     expect(await run(good, { mode: 'gemini', allowDraft: true })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
   });
   it('fixture without allowDraft cannot guide from drafts', async () => {
-    expect(await run(good, { allowDraft: false })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
+    expect(await run(good, { allowDraft: false, platform: 'ios' })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
   });
   it('a verified step whose source is unreviewed is unusable', async () => {
     const c: Content = { ...verifiedContent, sources: DEFAULT_CONTENT.sources };
@@ -100,14 +100,14 @@ describe('untrusted model output: injection and contradictions', () => {
   });
   it('a valid-looking decision for a different goal is rejected (goal mismatch)', () => {
     const wrong = DEFAULT_CONTENT.steps.find((s) => s.id === 'dark-mode-02-choose-dark')!;
-    const cands = getCandidates('text-size', { allowDraft: true });
-    expect(guideIneligibleReason({ goal: 'text-size', step: wrong, candidates: cands, screenStateId: wrong.screenStateId, labels: ['Appearance', 'Dark'], mode: 'fixture', allowDraftSteps: true }))
+    const cands = getCandidates('text-size', { allowDraft: true, platform: 'ios' });
+    expect(guideIneligibleReason({ platform: 'ios', modelPlatform: 'ios', goal: 'text-size', step: wrong, candidates: cands, screenStateId: wrong.screenStateId, labels: ['Appearance', 'Dark'], mode: 'fixture', allowDraftSteps: true }))
       .toBe('goal_mismatch');
   });
   it('final gate rejects a draft step for a live mode and a step outside the candidates', () => {
     const step = DEFAULT_CONTENT.steps.find((s) => s.id === 'text-size-02-open-text-size')!;
-    const cands = getCandidates('text-size', { allowDraft: true });
-    const base = { goal: 'text-size' as const, step, candidates: cands, screenStateId: step.screenStateId, labels: ['Text Size'], allowDraftSteps: true };
+    const cands = getCandidates('text-size', { allowDraft: true, platform: 'ios' });
+    const base = { platform: 'ios' as const, modelPlatform: 'ios', goal: 'text-size' as const, step, candidates: cands, screenStateId: step.screenStateId, labels: ['Text Size'], allowDraftSteps: true };
     expect(guideIneligibleReason({ ...base, mode: 'fixture' })).toBeNull();
     expect(guideIneligibleReason({ ...base, mode: 'gemini' })).toBe('not_verified');
     expect(guideIneligibleReason({ ...base, mode: 'fixture', candidates: [] })).toBe('step_not_allowed');
@@ -115,15 +115,15 @@ describe('untrusted model output: injection and contradictions', () => {
 });
 
 describe('flashlight variants', () => {
-  const cc = (state: string, id: string): ModelDecision => ({ screenKind: 'supported', screenStateId: state, evidenceLabels: ['Control Center', 'Flashlight'], match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: id });
+  const cc = (state: string, id: string): ModelDecision => ({ screenKind: 'supported', screenStateId: state, evidenceLabels: ['Control Center', 'Flashlight'], match: 'clear', riskFlags: [], riskUnknown: false, platform: 'ios', candidateStepId: id });
   it('on-variant offers only the "turn on" step, off-variant only "turn off"', async () => {
-    const on = await run(cc('control-center-flashlight-off', 'flashlight-02-turn-on'), { goal: 'flashlight', variant: 'on' });
+    const on = await run(cc('control-center-flashlight-off', 'flashlight-02-turn-on'), { platform: 'ios', goal: 'flashlight', variant: 'on' });
     expect(on).toMatchObject({ kind: 'guide', stepId: 'flashlight-02-turn-on' });
-    const off = await run(cc('control-center-flashlight-on', 'flashlight-03-turn-off'), { goal: 'flashlight', variant: 'off' });
+    const off = await run(cc('control-center-flashlight-on', 'flashlight-03-turn-off'), { platform: 'ios', goal: 'flashlight', variant: 'off' });
     expect(off).toMatchObject({ kind: 'guide', stepId: 'flashlight-03-turn-off' });
   });
   it('wanting it ON while it already looks on does not produce a tap', async () => {
-    const r = await run(cc('control-center-flashlight-on', 'flashlight-03-turn-off'), { goal: 'flashlight', variant: 'on' });
+    const r = await run(cc('control-center-flashlight-on', 'flashlight-03-turn-off'), { platform: 'ios', goal: 'flashlight', variant: 'on' });
     expect(r).toMatchObject({ kind: 'clarify', reasonCode: 'step_not_allowed' });
   });
 });
@@ -135,14 +135,14 @@ describe('failures and timeouts fail closed', () => {
   it('a provider that never answers hits the deadline and returns an error', async () => {
     const slow: VisionProvider = { name: 'slow', mode: 'gemini', analyze: () => new Promise(() => {}) };
     const t0 = Date.now();
-    const r = await runCoach({ goal: 'text-size', clarification: '', image }, { provider: slow, allowDraftSteps: false, content: verifiedContent, timeoutMs: 50 });
+    const r = await runCoach({ platform: 'ios', goal: 'text-size', clarification: '', image }, { provider: slow, allowDraftSteps: false, content: verifiedContent, timeoutMs: 50 });
     expect(r.kind).toBe('error');
     expect(Date.now() - t0).toBeLessThan(1000);
   });
   it('the deadline aborts the signal passed to the provider', async () => {
     let aborted = false;
     const p: VisionProvider = { name: 's', mode: 'local', analyze: (i) => new Promise((_, rej) => i.signal?.addEventListener('abort', () => { aborted = true; rej(new Error('abort')); })) };
-    await runCoach({ goal: 'text-size', clarification: '', image }, { provider: p, allowDraftSteps: false, content: verifiedContent, timeoutMs: 30 });
+    await runCoach({ platform: 'ios', goal: 'text-size', clarification: '', image }, { provider: p, allowDraftSteps: false, content: verifiedContent, timeoutMs: 30 });
     expect(aborted).toBe(true);
   });
   it('default deadline is bounded', () => expect(DEFAULT_TIMEOUT_MS).toBeLessThanOrEqual(30_000));
@@ -152,8 +152,8 @@ describe('routing', () => {
   it('suspicious stops, not-sure clarifies, without calling the provider', async () => {
     const boom = prov(() => { throw new Error('should not be called'); });
     const d = { provider: boom, allowDraftSteps: true };
-    expect((await runCoach({ goal: 'suspicious', clarification: '', image }, d)).kind).toBe('stop');
-    expect((await runCoach({ goal: 'not-sure', clarification: '', image }, d)).kind).toBe('clarify');
+    expect((await runCoach({ platform: 'ios', goal: 'suspicious', clarification: '', image }, d)).kind).toBe('stop');
+    expect((await runCoach({ platform: 'ios', goal: 'not-sure', clarification: '', image }, d)).kind).toBe('clarify');
   });
   it('risky or injected clarification text stops before any model call', async () => {
     expect(await run(good, { clarification: 'they asked me to read out a verification code' })).toMatchObject({ kind: 'stop', reasonCode: 'precheck_text' });
@@ -166,25 +166,25 @@ describe('fixture provider is a labeled simulation', () => {
     const cases: [string, Over, string][] = [
       ['settings-home', {}, 'guide'], ['display-brightness', {}, 'guide'], ['text-size-slider', {}, 'guide'],
       ['fake-support-warning', {}, 'stop'], ['blurry-unrelated', {}, 'clarify'],
-      ['home-screen', { goal: 'flashlight', variant: 'on' }, 'guide'],
-      ['control-center-flashlight-off', { goal: 'flashlight', variant: 'on' }, 'guide'],
-      ['control-center-flashlight-on', { goal: 'flashlight', variant: 'off' }, 'guide'],
-      ['control-center-flashlight-on', { goal: 'flashlight', variant: 'on' }, 'clarify'],
+      ['home-screen', { platform: 'ios', goal: 'flashlight', variant: 'on' }, 'guide'],
+      ['control-center-flashlight-off', { platform: 'ios', goal: 'flashlight', variant: 'on' }, 'guide'],
+      ['control-center-flashlight-on', { platform: 'ios', goal: 'flashlight', variant: 'off' }, 'guide'],
+      ['control-center-flashlight-on', { platform: 'ios', goal: 'flashlight', variant: 'on' }, 'clarify'],
       ['home-screen', {}, 'clarify'], // flashlight screen for the text-size goal: no guess
     ];
     for (const [sampleId, o, kind] of cases) {
-      const r = await runCoach({ goal: 'text-size', clarification: '', sampleId, ...o }, { provider: fixtureProvider, allowDraftSteps: true });
+      const r = await runCoach({ platform: 'ios', goal: 'text-size', clarification: '', sampleId, ...o }, { provider: fixtureProvider, allowDraftSteps: true });
       expect(r.kind, `${sampleId} ${JSON.stringify(o)}`).toBe(kind);
       expect(r.mode).toBe('fixture');
     }
   });
   it('an unknown sample ID cannot produce a guide', async () => {
-    const r = await runCoach({ goal: 'text-size', clarification: '', sampleId: 'definitely-not-real' }, { provider: fixtureProvider, allowDraftSteps: true });
+    const r = await runCoach({ platform: 'ios', goal: 'text-size', clarification: '', sampleId: 'definitely-not-real' }, { provider: fixtureProvider, allowDraftSteps: true });
     expect(r.kind).toBe('error');
   });
   it('fixture decisions pass the same strict schema as model output', async () => {
-    const cands = getCandidates('text-size', { allowDraft: true });
-    expect(modelDecisionSchema.safeParse(await fixtureProvider.analyze({ goal: 'text-size', candidates: cands, sampleId: 'settings-home' })).success).toBe(true);
+    const cands = getCandidates('text-size', { allowDraft: true, platform: 'ios' });
+    expect(modelDecisionSchema.safeParse(await fixtureProvider.analyze({ platform: 'ios', goal: 'text-size', candidates: cands, sampleId: 'settings-home' })).success).toBe(true);
   });
 });
 
@@ -193,5 +193,53 @@ describe('content schema', () => {
     const base = DEFAULT_CONTENT.steps[0]!;
     expect(stepSchema.safeParse({ ...base, status: 'verified' }).success).toBe(false);
     expect(stepSchema.safeParse({ ...base, status: 'verified', osVerified: 'x', deviceVerified: 'y', verifiedDate: '2026-12-20' }).success).toBe(true);
+  });
+});
+
+describe('Windows 11 paths', () => {
+  const win: ModelDecision = {
+    platform: 'windows', screenKind: 'supported', screenStateId: 'win-accessibility', evidenceLabels: ['Accessibility', 'Text size'],
+    match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'win-text-size-02-open-text-size',
+  };
+  const winRun = (out: unknown, o: Over = {}) =>
+    runCoach({ platform: 'windows', goal: 'win-text-size', clarification: '', image, ...o }, { provider: prov(out, o.mode), allowDraftSteps: o.allowDraft ?? true, content: o.content, timeoutMs: o.timeoutMs });
+  const winVerified: Content = {
+    steps: DEFAULT_CONTENT.steps.map((s) => ({ ...s, status: 'verified', osVerified: 'Win test', deviceVerified: 'PC test', verifiedDate: '2026-12-20' })),
+    sources: DEFAULT_CONTENT.sources.map((s) => ({ ...s, reviewedDate: '2026-12-20' })),
+  };
+
+  it('guides from a Windows step with a Microsoft source (fixture + draft)', async () => {
+    const r = await winRun(win);
+    expect(r).toMatchObject({ kind: 'guide', stepId: 'win-text-size-02-open-text-size', stepVerified: false });
+    if (r.kind === 'guide') expect(r.source.url).toMatch(/^https:\/\/support\.microsoft\.com\//);
+  });
+  it('a model that sees an iPhone while the volunteer chose Windows fails safely (no guide)', async () => {
+    expect(await winRun({ ...win, platform: 'ios' })).toMatchObject({ kind: 'clarify', reasonCode: 'platform_mismatch' });
+  });
+  it('an iOS step id offered under a Windows goal is never accepted', async () => {
+    expect(await winRun({ ...win, candidateStepId: 'text-size-02-open-text-size' })).not.toMatchObject({ kind: 'guide' });
+  });
+  it('live Windows guide needs verified steps and reviewed sources', async () => {
+    expect(await winRun(win, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
+    expect(await winRun(win, { mode: 'gemini', allowDraft: false, content: winVerified })).toMatchObject({ kind: 'guide', stepVerified: true });
+  });
+  it('risk found by the model beats coaching and links the Microsoft scam page', async () => {
+    const r = await winRun({ ...win, riskFlags: ['urgent_support'] }, { mode: 'gemini', allowDraft: false, content: winVerified });
+    expect(r).toMatchObject({ kind: 'stop', reasonCode: 'risk_detected' });
+    if (r.kind === 'stop') expect(r.learnMore?.url).toMatch(/support\.microsoft\.com/);
+  });
+  it('even with NO verified steps, a live model still screens the image: a scam screen stops, a normal one clarifies', async () => {
+    expect(await winRun({ ...win, riskFlags: ['payment'] }, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'stop' });
+    expect(await winRun(win, { mode: 'gemini', allowDraft: false })).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
+  });
+  it('popup-check: stops on risk, and NEVER declares an unflagged screen safe', async () => {
+    const pc = (out: unknown) => runCoach({ platform: 'windows', goal: 'popup-check', clarification: '', image }, { provider: prov(out, 'gemini'), allowDraftSteps: false });
+    expect(await pc({ ...win, screenKind: 'sensitive', screenStateId: null, candidateStepId: null, riskFlags: ['urgent_support'] })).toMatchObject({ kind: 'stop' });
+    const calm = await pc(win);
+    expect(calm).toMatchObject({ kind: 'clarify', reasonCode: 'popup_not_flagged' });
+    if (calm.kind === 'clarify') expect(calm.message).toMatch(/cannot tell you this screen is safe/);
+  });
+  it('a goal from the wrong platform is rejected by the request schema', () => {
+    expect(requestFieldsSchema.safeParse({ platform: 'ios', goal: 'win-magnifier', clarification: '', consent: 'true' }).success).toBe(false);
   });
 });

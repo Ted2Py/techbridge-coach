@@ -29,6 +29,15 @@ Status: **A** = approved by student, **P** = proposed (needs student approval).
 | D22 | Playwright uses the installed Chrome (no browser download); tests run against a production build in fixture mode | Avoid large downloads | P |
 | D23 | Provider eligibility is **unresolved**, so no live request was made. A local model or a provider whose terms permit your age is the unblocking path; ask your Team Leader/organizers. | Spec 4.2 | **Needs you** |
 
+| D24 | Gemini is enabled for Gate C on the student's statement (2026-12-13, in chat): "Gemini API access is authorized under the applicable terms." Google's published terms say 18+ (see D13). I did not verify this and cannot. Who authorized it and any written evidence: `__________` (student to fill in). The code gates (`GEMINI_ACCESS_CONFIRMED`, key, model) are unchanged. | Student has final authority; the record must show whose statement it is | **Needs you** |
+| D25 | Platform is a first-class field: request, goals, steps, sources and the model's own `platform` report must all agree, else clarify `platform_mismatch`. iOS steps never reach a Windows request and vice versa. | Platform mismatches must fail safely | P |
+| D26 | `popup-check` goal has no steps. The model alone looks at the screen: risk -> stop, otherwise a clarify that says TechBridge cannot call the screen safe. | The pop-up demo must show real recognition, not a stop chosen by the goal | P |
+| D27 | With zero approved steps a live model is still asked to screen the image (empty candidate list). It can only produce stop or clarify. Before: the model was never called, so a scam screen under an ordinary goal got "no verified steps". | Found while preparing the smoke test; risk must override coaching even before steps are verified | P |
+| D28 | Stale-result guard: an epoch counter and AbortController; any result from before "Start over", a new screenshot or a new analyze is dropped. | Gate C audit item | P |
+| D29 | Evaluation set replaced: 5 dev (synthetic) + 15 final (8 normal REAL Windows screenshots the student captures, 4 unsafe and 3 ambiguous synthetic). The iPhone set is archived in `evaluation/archive/ios-gate-b/`. Unsafe cases use ordinary goals (or popup-check) so the model has to recognise the risk. Scoring sheet is blinded and shuffled. | Gate C request | P |
+| D30 | `evaluation/images/real/` is gitignored until the student has checked the screenshots for personal content. | "Never commit personal screenshots" | P |
+| D31 | Default Gemini model recommendation `gemini-3.8-flash` (fallback `gemini-3.6-flash`). Google's model page lists them as current but does not state image input; the smoke test is the real check. | No assumed capabilities | P |
+
 ## Open questions
 1. Which live provider (if any) is permitted for you? Gemini's published terms look like a blocker (D13).
 2. Which iPhone and iOS version is the test device? (All 12 steps are drafts until you verify them; see docs/VERIFICATION_CHECKLIST.md.)

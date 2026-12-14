@@ -8,7 +8,7 @@ async function axe(page: Page) {
 }
 
 test('no automated accessibility violations on every screen (WCAG 2.1 A/AA rules axe can check)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/'); await page.getByLabel('iPhone', { exact: true }).check();
   expect(await axe(page), 'goal screen').toEqual([]);
   await page.getByRole('button', { name: 'Continue to screenshot' }).click();
   expect(await axe(page), 'shield empty').toEqual([]);
@@ -39,6 +39,7 @@ test('keyboard only: skip link, goal choice, mask form, consent, analyze', async
   await page.goto('/');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.getByLabel('iPhone', { exact: true }).check();
   await page.getByLabel('Make text bigger').focus();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Continue to screenshot' }).focus();
@@ -69,7 +70,7 @@ test.describe('mobile (375x812)', () => {
       const small = await page.evaluate(() => [...document.querySelectorAll('button, a[href], input:not([type=hidden])')].filter((e) => { const r = e.getBoundingClientRect(); const vis = r.width > 1 && r.height > 1; return vis && (e as HTMLElement).offsetParent !== null && (e.getAttribute('type') === 'checkbox' || e.getAttribute('type') === 'radio' ? false : r.height < 40); }).map((e) => (e.textContent || e.getAttribute('id') || e.tagName).trim().slice(0, 30)));
       expect(small, `${label}: small targets`).toEqual([]);
     };
-    await page.goto('/'); await check('goal');
+    await page.goto('/'); await page.getByLabel('iPhone', { exact: true }).check(); await check('goal');
     await page.getByRole('button', { name: 'Continue to screenshot' }).click(); await check('shield');
     await chooseSampleAndAnalyze(page, 'Settings home');
     await expect(page.getByText('Tap "Display & Brightness".')).toBeVisible(); await check('guide');

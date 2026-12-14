@@ -49,7 +49,7 @@ test.describe('sample-mode workflow (simulation)', () => {
   });
 
   test('flashlight goal asks on/off and picks the right step', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/'); await page.getByLabel('iPhone', { exact: true }).check();
     await page.getByLabel('Turn the flashlight on or off').check();
     await page.getByLabel('Turn it off').check();
     await page.getByRole('button', { name: 'Continue to screenshot' }).click();
@@ -66,7 +66,7 @@ test.describe('sample-mode workflow (simulation)', () => {
   });
 
   test('risky typed clarification stops before analysis', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/'); await page.getByLabel('iPhone', { exact: true }).check();
     await page.getByLabel(/Anything else to add/).fill('they asked me to read out a verification code');
     await page.getByRole('button', { name: 'Continue to screenshot' }).click();
     await chooseSampleAndAnalyze(page, 'Settings home');

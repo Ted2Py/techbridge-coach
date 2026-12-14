@@ -7,7 +7,7 @@ export function ModeBadge({ mode }: { mode: UiMode }) {
   const cfg = {
     fixture: { cls: 'bg-note-soft text-note border-note', text: 'SAMPLE MODE · canned results, not live SI output' },
     local: { cls: 'bg-info-soft text-info border-info', text: 'LOCAL MODEL MODE · private, on this computer' },
-    gemini: { cls: 'bg-info-soft text-info border-info', text: 'GEMINI MODE · image sent to Google' },
+    gemini: { cls: 'bg-info-soft text-info border-info', text: 'LIVE · GEMINI · screenshot is sent to Google' },
     unavailable: { cls: 'bg-stop-soft text-stop border-stop', text: 'Analysis unavailable (provider not configured)' },
   }[mode];
   return <span className={`inline-block rounded-full border-2 px-3 py-1 text-sm font-bold ${cfg.cls}`}>{cfg.text}</span>;
@@ -22,6 +22,9 @@ export function CoachResultView({ result }: { result: CoachResult }) {
         <h2 id="r-h" className="mt-1 flex items-center gap-2 text-2xl font-bold text-stop"><span aria-hidden="true">⛔</span> Stop. Do not continue on this screen.</h2>
         <p className="mt-3 text-lg">{result.reason}</p>
         <ul className="mt-3 list-disc space-y-1 pl-6 text-lg">{result.guidance.map((g) => <li key={g}>{g}</li>)}</ul>
+        {result.learnMore && (
+          <p className="mt-3">Learn more: <a className="inline-block py-2 font-bold text-info underline" href={result.learnMore.url} target="_blank" rel="noopener noreferrer">{result.learnMore.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
+        )}
       </section>
     );
   }
@@ -57,7 +60,9 @@ export function CoachResultView({ result }: { result: CoachResult }) {
       <div className="rounded-xl border-2 border-note bg-note-soft p-4 text-note">
         <p className="font-bold">✔ Check before the learner acts</p>
         <p>Compare this step with the real screen. If they do not match, choose &ldquo;Not the same screen&rdquo;.</p>
-        {!result.stepVerified && <p className="mt-2 font-bold">This step is a draft and has not been verified on a real iPhone yet.</p>}
+        {result.stepVerified
+          ? <p className="mt-2 font-bold">✔ This step was checked on a real device by the student.</p>
+          : <p className="mt-2 font-bold">This step is a draft and has not been verified on a real device yet.</p>}
       </div>
       <p className="text-sm">
         Source: <a className="inline-block py-2 font-bold text-info underline" href={result.source.url} target="_blank" rel="noopener noreferrer">{result.source.title}<span className="sr-only"> (opens in a new tab)</span></a>

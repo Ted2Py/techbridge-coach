@@ -25,8 +25,9 @@ export function withExifOrientation(jpeg: Buffer, value: number): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), seg, jpeg.subarray(2)]);
 }
 
-export async function startSession(page: Page, goalLabel = 'Make text bigger') {
+export async function startSession(page: Page, goalLabel = 'Make text bigger', platform: 'iPhone' | 'Windows 11' = 'iPhone') {
   await page.goto('/');
+  await page.getByLabel(platform, { exact: true }).check();
   await page.getByLabel(goalLabel).check();
   await page.getByRole('button', { name: 'Continue to screenshot' }).click();
   await expect(page.getByRole('heading', { name: 'Privacy Shield' })).toBeVisible();

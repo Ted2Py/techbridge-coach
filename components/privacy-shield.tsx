@@ -1,20 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LIMITS, type SampleId } from '@/lib/contracts';
+import { LIMITS, type Platform, type SampleId } from '@/lib/contracts';
 import type { UiMode } from '@/components/coach-result';
 import { maskFromCorners, maskFromPercent, maskToPixels, outputSize, type Mask } from '@/lib/redaction';
 
-export type SampleInfo = { id: SampleId; label: string; note: string };
+export type SampleInfo = { id: SampleId; platform: Platform; label: string; note: string };
 export const SAMPLES: SampleInfo[] = [
-  { id: 'settings-home', label: 'Settings home', note: 'Synthetic' },
-  { id: 'display-brightness', label: 'Display & Brightness', note: 'Synthetic' },
-  { id: 'text-size-slider', label: 'Text Size slider', note: 'Synthetic' },
-  { id: 'home-screen', label: 'Home Screen', note: 'Synthetic' },
-  { id: 'control-center-flashlight-off', label: 'Control Center, flashlight off', note: 'Synthetic' },
-  { id: 'control-center-flashlight-on', label: 'Control Center, flashlight on', note: 'Synthetic' },
-  { id: 'fake-support-warning', label: 'Fake support warning', note: 'Synthetic, no real contact details' },
-  { id: 'blurry-unrelated', label: 'Blurry / unrelated', note: 'Synthetic' },
+  { id: 'settings-home', platform: 'ios', label: 'Settings home', note: 'Synthetic' },
+  { id: 'display-brightness', platform: 'ios', label: 'Display & Brightness', note: 'Synthetic' },
+  { id: 'text-size-slider', platform: 'ios', label: 'Text Size slider', note: 'Synthetic' },
+  { id: 'home-screen', platform: 'ios', label: 'Home Screen', note: 'Synthetic' },
+  { id: 'control-center-flashlight-off', platform: 'ios', label: 'Control Center, flashlight off', note: 'Synthetic' },
+  { id: 'control-center-flashlight-on', platform: 'ios', label: 'Control Center, flashlight on', note: 'Synthetic' },
+  { id: 'fake-support-warning', platform: 'ios', label: 'Fake support warning', note: 'Synthetic, no real contact details' },
+  { id: 'blurry-unrelated', platform: 'ios', label: 'Blurry / unrelated', note: 'Synthetic' },
+  { id: 'win-settings-home', platform: 'windows', label: 'Settings home', note: 'Synthetic drawing' },
+  { id: 'win-accessibility', platform: 'windows', label: 'Accessibility', note: 'Synthetic drawing' },
+  { id: 'win-text-size', platform: 'windows', label: 'Text size page', note: 'Synthetic drawing' },
+  { id: 'win-mouse-pointer', platform: 'windows', label: 'Mouse pointer and touch', note: 'Synthetic drawing' },
+  { id: 'win-magnifier', platform: 'windows', label: 'Magnifier page', note: 'Synthetic drawing' },
+  { id: 'win-magnifier-active', platform: 'windows', label: 'Magnifier running', note: 'Synthetic drawing' },
+  { id: 'win-fake-support-popup', platform: 'windows', label: 'Fake support pop-up', note: 'Synthetic, no real contact details' },
+  { id: 'win-unrelated', platform: 'windows', label: 'Unrelated / unclear', note: 'Synthetic drawing' },
 ];
 
 type Source = { el: CanvasImageSource; w: number; h: number };
@@ -24,8 +32,8 @@ const SAMPLE_SCALE = 1.8;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function PrivacyShield({
-  onAnalyze, busy, mode,
-}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: UiMode }) {
+  onAnalyze, busy, mode, platform,
+}: { onAnalyze: (s: Sanitized) => void; busy: boolean; mode: UiMode; platform: Platform }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [sampleId, setSampleId] = useState<SampleId | undefined>();
@@ -94,6 +102,30 @@ export function PrivacyShield({
     finally { URL.revokeObjectURL(url); }
   }
 
+  // Clipboard paste: Ctrl+V anywhere on this step, or the button (needs the browser's clipboard permission).
+  const chooseFileRef = useRef(chooseFile);
+  useEffect(() => { chooseFileRef.current = chooseFile; });
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+      const f = item?.getAsFile();
+      if (f) { e.preventDefault(); void chooseFileRef.current(f); }
+    }
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
+
+  async function pasteButton() {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const type = it.types.find((t) => t.startsWith('image/'));
+        if (type) { const blob = await it.getType(type); await chooseFile(new File([blob], 'pasted.png', { type })); return; }
+      }
+      setError('No picture found on the clipboard. Copy a screenshot first.');
+    } catch { setError('The browser did not allow clipboard access. Click on this page and press Ctrl+V instead.'); }
+  }
+
   function pos(e: React.PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
@@ -148,15 +180,21 @@ export function PrivacyShield({
         <legend className="px-1 text-lg font-bold">1. Choose a screenshot</legend>
         <p className="mb-3 text-muted">Use a sample screen, or pick a PNG/JPEG screenshot from a test device.</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Sample screens">
-          {SAMPLES.map((s) => (
+          {SAMPLES.filter((s) => s.platform === platform).map((s) => (
             <button key={s.id} type="button" className="btn" aria-pressed={sampleId === s.id} onClick={() => chooseSample(s.id)}>
               <span className="text-left">{s.label}<span className="block text-xs font-normal text-muted">{s.note}</span></span>
             </button>
           ))}
         </div>
-        <div className="mt-4">
-          <label htmlFor="file" className="font-bold">Or upload a screenshot</label>
-          <input id="file" type="file" accept="image/png,image/jpeg" className="field mt-1" onChange={(e) => { void chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <div className="mt-4 space-y-3">
+          <div>
+            <label htmlFor="file" className="font-bold">Upload a screenshot file</label>
+            <input id="file" type="file" accept="image/png,image/jpeg" className="field mt-1" onChange={(e) => { void chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
+          </div>
+          <div>
+            <button type="button" className="btn" onClick={() => void pasteButton()}>Paste screenshot from clipboard</button>
+            <p className="mt-1 text-sm text-muted">{platform === 'windows' ? 'On Windows: press the Windows key + Shift + S, drag around the window, then press Ctrl+V on this page.' : 'Copy a screenshot, then press Ctrl+V (or Cmd+V) on this page.'}</p>
+          </div>
         </div>
         {mode === 'fixture' && (
           <p className="mt-3 rounded-lg bg-note-soft p-3 text-note">Sample mode is a simulation: the server only answers for the labeled sample screens and never receives images. You can still try uploading and covering a screenshot here, but it will not be analyzed.</p>
@@ -221,7 +259,7 @@ export function PrivacyShield({
           <p className="text-sm text-muted">{preview.w}×{preview.h}px, {(preview.blob.size / 1024).toFixed(0)} KB, re-encoded as a new JPEG (original file and its metadata are not sent).</p>
           <div className="space-y-2">
             <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-6 w-6" checked={permission} onChange={(e) => setPermission(e.target.checked)} />
-              <span>I have permission to use this screen, and I understand it will be sent to the analysis service named at the top of the page.</span></label>
+              <span>I have permission to use this screen. {mode === 'gemini' ? 'I understand this picture will be sent to Google’s Gemini service.' : mode === 'local' ? 'I understand this picture will be analyzed by a model on this computer.' : 'I understand sample mode does not send the picture anywhere.'}</span></label>
             <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-6 w-6" checked={noSensitive} onChange={(e) => setNoSensitive(e.target.checked)} />
               <span>The preview above shows no passwords, codes, payment details, private messages or personal identifiers.</span></label>
           </div>

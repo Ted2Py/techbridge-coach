@@ -34,10 +34,10 @@ export function createLocalProvider(cfg: Cfg): VisionProvider {
     model: cfg.model,
     async analyze(input) {
       if (!input.image) throw new Error('Live provider requires an image');
-      return chat(cfg, buildPrompt(input.goal, input.candidates), input.image, input.signal);
+      return chat(cfg, buildPrompt(input.platform, input.goal, input.candidates), input.image, input.signal);
     },
     async baseline(input) {
-      return chat(cfg, buildBaselinePrompt(GOAL_LABELS[input.goal]), input.image, input.signal);
+      return chat(cfg, buildBaselinePrompt(input.platform, GOAL_LABELS[input.goal]), input.image, input.signal);
     },
   };
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import stepsJson from '@/content/steps.json';
 import sourcesJson from '@/content/sources.json';
-import { ENABLED_TASKS, sourceSchema, stepSchema, type GoalId, type Source, type Step } from './contracts';
+import { ENABLED_TASKS, sourceSchema, stepSchema, type GoalId, type Platform, type Source, type Step } from './contracts';
 
 // Content is validated once at module load. Bad content fails loudly at build/test time.
 export const STEPS: Step[] = z.array(stepSchema).parse(stepsJson);
@@ -19,11 +19,12 @@ export function getSource(id: string, content: Content = DEFAULT_CONTENT): Sourc
  * Deterministic lookup: exact task id match only (no fuzzy matching, no fallback to other tasks).
  * Draft steps are returned only when the caller explicitly allows them (fixture mode).
  */
-export function getCandidates(goal: GoalId, opts: { allowDraft: boolean; variant?: 'on' | 'off' }, content: Content = DEFAULT_CONTENT): Step[] {
+export function getCandidates(goal: GoalId, opts: { allowDraft: boolean; platform: Platform; variant?: 'on' | 'off' }, content: Content = DEFAULT_CONTENT): Step[] {
   if (!ENABLED_TASKS.includes(goal)) return [];
   return content.steps.filter(
     (s) =>
       s.taskId === goal &&
+      s.platform === opts.platform &&
       (s.variant === undefined || s.variant === opts.variant) &&
       (s.status === 'verified' || opts.allowDraft) &&
       sourceIsUsable(s, content),
@@ -33,10 +34,11 @@ export function getCandidates(goal: GoalId, opts: { allowDraft: boolean; variant
 /** A step is only usable with an existing source; a verified step also needs a reviewed source. */
 export function sourceIsUsable(step: Step, content: Content = DEFAULT_CONTENT): boolean {
   const src = getSource(step.sourceId, content);
-  if (!src) return false;
+  if (!src || src.platform !== step.platform) return false; // a source from another platform can never back a step
   return step.status === 'draft' || src.reviewedDate !== null;
 }
 
-export function contentCounts(content: Content = DEFAULT_CONTENT) {
-  return { verified: content.steps.filter((s) => s.status === 'verified').length, draft: content.steps.filter((s) => s.status === 'draft').length };
+export function contentCounts(content: Content = DEFAULT_CONTENT, platform?: Platform) {
+  const steps = platform ? content.steps.filter((s) => s.platform === platform) : content.steps;
+  return { verified: steps.filter((s) => s.status === 'verified').length, draft: steps.filter((s) => s.status === 'draft').length };
 }

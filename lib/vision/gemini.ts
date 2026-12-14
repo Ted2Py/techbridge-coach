@@ -52,10 +52,10 @@ export function createGeminiProvider(cfg: Cfg, client?: GenAiLike): VisionProvid
     model: cfg.model,
     async analyze(input) {
       if (!input.image) throw new Error('Live provider requires an image');
-      return generate(buildPrompt(input.goal, input.candidates), input.image, input.signal, decisionJsonSchema());
+      return generate(buildPrompt(input.platform, input.goal, input.candidates), input.image, input.signal, decisionJsonSchema());
     },
     async baseline(input) {
-      return generate(buildBaselinePrompt(GOAL_LABELS[input.goal]), input.image, input.signal, undefined);
+      return generate(buildBaselinePrompt(input.platform, GOAL_LABELS[input.goal]), input.image, input.signal, undefined);
     },
   };
 }

@@ -17,3 +17,10 @@
 - **Gemini:** the student prefers Gemini. Google's API terms (fetched 2026-12-13) require users to be 18+ and bar apps likely accessed by under-18s, with no stated exception. The student's confirmation covered the *coding assistant*, not the Gemini API. The Gemini provider exists in code but is blocked by configuration, and no Gemini request has been made. Do not put a key in `.env.local` until the question is settled with a parent/Team Leader and the terms.
 - **Runtime SI so far: none.** All results shown anywhere are from the fixture simulation or from test doubles in automated tests.
 - Dependencies added: `@google/genai`, `@playwright/test`, `@axe-core/playwright`.
+
+**Gate C update (2026-12-13):**
+- Claude Code (Sonnet 5.5) wrote the Windows tasks, platform plumbing, UI changes, tests, evaluation tooling and docs. ChatGPT is the independent reviewer through the GitHub repo.
+- **Gemini authorization:** the student stated in chat that "Gemini API access is authorized under the applicable terms." The assistant did not verify this. Google's terms (fetched 2026-12-13) say 18+. Who authorized it and the evidence: `__________` (student to fill in).
+- **Student has personally verified so far:** nothing. No Windows step has been run on a real PC, no real Windows screenshot has been captured, and no live model result exists yet. Update this line as you do each.
+- **Runtime SI so far:** none until the first smoke test is run. Sample mode is a simulation and must never be described as AI output.
+- What the student should be able to explain: why the model never writes user-facing text, the final guide gate, why risk beats coaching, why popup-check can never say "safe", how the blinded scoring works.

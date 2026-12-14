@@ -69,6 +69,7 @@ export async function handleAnalyze(
   try { form = await req.formData(); } catch { return bad(400, 'Malformed form data.'); }
 
   const fields = requestFieldsSchema.safeParse({
+    platform: form.get('platform'),
     goal: form.get('goal'),
     clarification: (form.get('clarification') ?? '') as string,
     sampleId: form.get('sampleId') || undefined,
@@ -102,7 +103,7 @@ export async function handleAnalyze(
       : createGeminiProvider({ apiKey: config.apiKey, model: config.model }));
 
   const result = await runCoach(
-    { goal: fields.data.goal, variant: fields.data.variant, clarification: fields.data.clarification, image, sampleId: fields.data.sampleId },
+    { platform: fields.data.platform, goal: fields.data.goal, variant: fields.data.variant, clarification: fields.data.clarification, image, sampleId: fields.data.sampleId },
     { provider, allowDraftSteps: config.allowDraftSteps, content: opts.content },
   );
   return json(result, result.kind === 'error' ? 502 : 200);
