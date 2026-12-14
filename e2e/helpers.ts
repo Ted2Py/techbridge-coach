@@ -43,14 +43,13 @@ export async function askWithSample(page: Page, question: string, platform: 'Win
 
 export async function chooseSampleAndAnalyze(page: Page, sampleLabel: string) {
   await page.getByRole('button', { name: sampleLabel }).first().click();
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-  await page.getByLabel(/I have permission/).check();
-  await page.getByLabel(/shows no passwords/).check();
+  await approve(page);
   await page.getByRole('button', { name: /Use this screenshot|Send this screenshot/ }).click();
 }
 
 /** RGB of one pixel in the previewed (sanitized) image, with normalized coords. */
 export async function previewPixel(page: Page, fx: number, fy: number): Promise<{ rgb: number[]; w: number; h: number }> {
+  await page.locator('img[alt^="The exact"]').waitFor({ timeout: 20_000 });
   return page.evaluate(async ({ fx, fy }) => {
     const img = document.querySelector<HTMLImageElement>('img[alt^="The exact"]')!;
     await img.decode();
@@ -62,6 +61,8 @@ export async function previewPixel(page: Page, fx: number, fy: number): Promise<
 }
 
 export async function addMask(page: Page, left: number, top: number, width: number, height: number) {
+  const cover = page.getByRole('button', { name: 'Cover private areas' });
+  if ((await cover.getAttribute('aria-expanded')) === 'false') await cover.click();
   await page.getByLabel('left (%)', { exact: false }).fill(String(left));
   await page.getByLabel('top (%)').fill(String(top));
   await page.getByLabel('width (%)').fill(String(width));
@@ -71,15 +72,26 @@ export async function addMask(page: Page, left: number, top: number, width: numb
 
 export const near = (rgb: number[], target: number[], tol = 40) => rgb.every((v, i) => Math.abs(v - target[i]!) <= tol);
 
-/** Click "Create sanitized preview" and wait until the preview image is really there. */
+/** The sanitized picture is prepared automatically; wait until it is really there. */
 export async function createPreview(page: Page) {
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
   const t0 = Date.now();
   await expect(page.getByAltText(/exact sanitized image/)).toBeVisible({ timeout: 20_000 });
   const ms = Date.now() - t0;
   if (ms > 2000) console.log(`note: preview took ${ms} ms`);
 }
 
+/** Wait for the automatic preview, then give the ONE-TIME consent if it is being asked for. */
+export async function approve(p: Page) {
+  await createPreview(p);
+  const cb = p.getByLabel(/I understand this picture will be sent/);
+  if (await cb.count()) await cb.check();
+}
+
+/** "Share my screen" → choose "one window" in TechBridge's explainer (the browser's own picker is stubbed in tests). */
+export async function shareWindow(p: Page) {
+  await p.getByRole('button', { name: 'Share my screen' }).first().click();
+  await p.getByRole('button', { name: 'Share one window' }).click();
+}
 
 /** Finish the session: finish → practice (no hints) → confirm. */
 export async function finishToConfirm(page: Page) {

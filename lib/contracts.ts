@@ -92,7 +92,8 @@ export const modelDecisionSchema = z.strictObject({
 export type ModelDecision = z.infer<typeof modelDecisionSchema>;
 
 // ---------- Adaptive coaching (model writes the text; clearly labeled AI-generated, never "verified") ----------
-export const ADAPTIVE_STATUS = ['next_action', 'needs_clarification', 'looks_complete', 'cannot_help_safely', 'unsure'] as const;
+/** sensitive_pause: a legitimate private step (sign-in, password or code entry). The learner does it themselves; the session continues. */
+export const ADAPTIVE_STATUS = ['next_action', 'needs_clarification', 'looks_complete', 'cannot_help_safely', 'unsure', 'sensitive_pause'] as const;
 const t = (n: number) => z.string().max(n);
 /** Optional pointer at one element: box = [ymin, xmin, ymax, xmax] on a 0..1000 scale of the screenshot. Validated by lib/spotlight.ts. */
 export const targetSchema = z.object({ box: z.array(z.number()).length(4), label: t(60) });
@@ -208,7 +209,9 @@ export type CoachResult =
       progress: 'not_started' | 'in_progress' | 'looks_complete' | 'unclear';
       platform: Platform;
       target?: Target;
+      /** Diagnostic reason codes for the safety decision. Codes only, never screen or user text. */
+      signals?: string[];
     }
-  | { kind: 'stop'; mode: ResultMode; reasonCode: string; reason: string; guidance: string[]; learnMore?: { title: string; url: string } }
-  | { kind: 'clarify'; mode: ResultMode; reasonCode: string; message: string }
+  | { kind: 'stop'; mode: ResultMode; reasonCode: string; signals?: string[]; reason: string; guidance: string[]; learnMore?: { title: string; url: string } }
+  | { kind: 'clarify'; mode: ResultMode; reasonCode: string; signals?: string[]; message: string }
   | { kind: 'error'; mode: ResultMode; message: string };

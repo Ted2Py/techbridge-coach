@@ -61,5 +61,8 @@ export async function handleCoach(
     { platform: fields.data.platform, question: fields.data.question, goal: fields.data.goal || fields.data.question, history: fields.data.history, image, sampleId: fields.data.sampleId },
     { provider, allowDraftSteps: config.allowDraftSteps, content: opts.content },
   );
+  // Diagnostics: decision level and reason CODES only. Never the screenshot, the question, or anything the model wrote.
+  const sig = 'signals' in result ? result.signals : undefined;
+  if (sig && sig.length) console.info('[safety]', JSON.stringify({ kind: result.kind, codes: sig }));
   return json(result, result.kind === 'error' ? 502 : 200);
 }

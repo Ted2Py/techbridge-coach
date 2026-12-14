@@ -2,7 +2,8 @@ import { adaptiveOutputSchema, type CoachResult, type HistoryItem, type ModelDec
 import { runCoach, DEFAULT_TIMEOUT_MS } from './coach';
 import { DEFAULT_CONTENT, getSource, sourceIsUsable, type Content } from './retrieval';
 import { cleanTarget } from './spotlight';
-import { decisionIsRisky, screenText, STOP_GUIDANCE } from './safety';
+import { assessDecision, assessModelText, assessUserText } from './risk';
+import { STOP_GUIDANCE } from './safety';
 import type { VisionProvider } from './vision/provider';
 
 /**
@@ -26,11 +27,19 @@ export type AdaptiveCoachInput = {
 };
 export type AdaptiveDeps = { provider: VisionProvider; allowDraftSteps: boolean; timeoutMs?: number; content?: Content };
 
-const stop = (mode: ResultMode, reasonCode: string, platform?: Platform, content: Content = DEFAULT_CONTENT): CoachResult => {
+const stop = (mode: ResultMode, reasonCode: string, platform?: Platform, content: Content = DEFAULT_CONTENT, signals: string[] = []): CoachResult => {
   const src = platform === 'windows' ? getSource('ms-tech-support-scams', content) : undefined;
-  return { kind: 'stop', mode, reasonCode, reason: STOP_GUIDANCE.reason, guidance: [...STOP_GUIDANCE.guidance], ...(src ? { learnMore: { title: src.title, url: src.url } } : {}) };
+  return { kind: 'stop', mode, reasonCode, signals, reason: STOP_GUIDANCE.reason, guidance: [...STOP_GUIDANCE.guidance], ...(src ? { learnMore: { title: src.title, url: src.url } } : {}) };
 };
-const clarify = (mode: ResultMode, reasonCode: string, message: string): CoachResult => ({ kind: 'clarify', mode, reasonCode, message });
+const clarify = (mode: ResultMode, reasonCode: string, message: string): CoachResult => ({ kind: 'clarify', mode, reasonCode, signals: [reasonCode], message });
+
+/** Static copy for a legitimate private step. Nothing the model wrote is shown, and nothing about what is typed is requested or seen. */
+const PAUSE = {
+  summary: 'A private sign-in screen.',
+  action: 'This screen asks for private information. Type it yourself and do not tell it to anyone, including me. When you have finished, press "I\'m done".',
+  why: 'TechBridge never needs, sees or stores what you type here.',
+};
+const UNCERTAIN_QUESTION = 'I want to be careful here. In a few words, what do you see on the screen? You can also show me a clearer or larger picture.';
 
 /** The model must never certify a screen, message or pop-up as safe. Any such wording in its text is replaced. */
 const SAFE_CLAIM = /\b(is|looks|seems|appears|are)\s+(completely\s+|totally\s+|perfectly\s+)?(safe|legit|legitimate|genuine|trustworthy|not\s+a\s+scam)\b|\bnothing\s+to\s+worry\b|\bno\s+need\s+to\s+worry\b|\bsafe\s+to\s+(click|tap|call|open|ignore|continue)\b/i;
@@ -43,8 +52,8 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
 
   // 1. Typed text (question + history) is screened before any model sees it.
   const goal = input.goal?.trim() || input.question;
-  if (screenText(input.question).risky || screenText(goal).risky) return stop(mode, 'precheck_text', platHint, content);
-  if (input.history.some((h) => screenText(h.action).risky)) return stop(mode, 'precheck_history', platHint, content);
+  for (const t of [input.question, goal]) { const v = assessUserText(t); if (v.level === 'stop') return stop(mode, 'precheck_text', platHint, content, v.codes); }
+  for (const h of input.history) { const v = assessUserText(h.action); if (v.level === 'stop') return stop(mode, 'precheck_history', platHint, content, v.codes); }
   if (!provider.adaptive) return clarify(mode, 'adaptive_unavailable', 'This analysis mode cannot answer open questions.');
 
   // 2. Curated steps the model may select. Draft steps only reach the fixture provider, as everywhere else.
@@ -72,10 +81,25 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
   const seen: Platform | null = d.platform === 'ios' || d.platform === 'windows' ? d.platform : null;
   const platform: Platform | null = platHint ?? seen;
 
-  // 4. RISK FIRST. Decision flags, labels, and every piece of text the model wrote.
+  // 4. CONTEXTUAL RISK. Real danger stops. A legitimate private step pauses. Mere uncertainty asks. Everything else is coached.
   const written = [d.goalUnderstanding, d.screenSummary, d.nextAction, d.whereToLook, d.why, d.hint, d.clarifyingQuestion].filter((x): x is string => !!x);
-  if (decisionIsRisky(d) || d.status === 'cannot_help_safely' || screenText(written.join(' | ')).risky || written.some((w) => screenText(w).risky)) {
-    return stop(mode, 'risk_detected', platform ?? undefined, content);
+  const dv = assessDecision(d);
+  const tv = assessModelText(written);
+  if (d.status === 'cannot_help_safely') return stop(mode, 'risk_detected', platform ?? undefined, content, ['model_declined', ...d.riskFlags]);
+  if (dv.level === 'stop') return stop(mode, 'risk_detected', platform ?? undefined, content, dv.codes);
+  if (tv.level === 'stop') return stop(mode, 'risk_detected', platform ?? undefined, content, tv.codes);
+  const pauseCode = dv.level === 'pause' ? dv.code : tv.level === 'pause' ? tv.code : d.status === 'sensitive_pause' ? 'model_pause' : null;
+  if (pauseCode) {
+    return {
+      kind: 'adaptive', mode, aiGenerated: true, verified: false, status: 'sensitive_pause', goalUnderstanding: d.goalUnderstanding, screenSummary: PAUSE.summary,
+      nextAction: PAUSE.action, whereToLook: null, why: PAUSE.why, hint: null, clarifyingQuestion: null, progress: 'in_progress', platform: platform ?? 'windows', signals: [pauseCode],
+    };
+  }
+  if (dv.level === 'clarify' && d.status !== 'needs_clarification') {
+    return {
+      kind: 'adaptive', mode, aiGenerated: true, verified: false, status: 'needs_clarification', goalUnderstanding: d.goalUnderstanding, screenSummary: d.screenSummary,
+      nextAction: null, whereToLook: null, why: null, hint: null, clarifyingQuestion: UNCERTAIN_QUESTION, progress: d.progress, platform: platform ?? 'windows', signals: [dv.code],
+    };
   }
   if (written.some((w) => SAFE_CLAIM.test(w))) {
     return clarify(mode, 'cannot_certify', 'TechBridge cannot tell you whether a screen or message is safe. If anything feels urgent or unusual, do not click or call anything on it. Ask a trusted person.');
@@ -100,7 +124,6 @@ export async function runAdaptive(input: AdaptiveCoachInput, deps: AdaptiveDeps)
       };
       const replay: VisionProvider = { name: provider.name, mode, model: provider.model, analyze: async () => decision };
       const r = await runCoach({ platform, goal: step.taskId, variant: step.variant, clarification: '', image: input.image, sampleId: input.sampleId }, { provider: replay, allowDraftSteps: deps.allowDraftSteps, content, timeoutMs: deps.timeoutMs });
-      if (r.kind === 'stop') return r;
       if (r.kind === 'guide') return { ...r, goalUnderstanding: d.goalUnderstanding, screenSummary: d.screenSummary, platform, ...(target ? { target } : {}) };
       // clarify/error from the gate: the curated step does not fit this screen, so fall through to adaptive coaching.
     }

@@ -7,6 +7,7 @@ import { SpotlightShot } from '@/components/spotlight';
 import { ActionCard, ModeBadge, SideCard, type UiMode } from '@/components/coach-result';
 import { Practice } from '@/components/practice';
 import { PrivacyShield, type Sanitized } from '@/components/privacy-shield';
+import { ShareChoice } from '@/components/share-choice';
 import { ShareBar } from '@/components/share-bar';
 import { SkillCardView } from '@/components/skill-card';
 import { TeachBack, type Outcome } from '@/components/teach-back';
@@ -65,6 +66,10 @@ export default function Home() {
   const inflight = useRef<AbortController | null>(null);
   const turnId = useRef(0);
   const share = useScreenShare();
+  // Consent is given ONCE per sharing session (tied to the stream, or to 'no stream' for uploads). A new stream, a stop, or a changed target clears it.
+  const [consent, setConsent] = useState<{ stream: MediaStream | null } | null>(null);
+  const [sharePrompt, setSharePrompt] = useState<'attach' | 'next' | 'replace' | null>(null);
+  const lastHint = useRef<'window' | 'monitor'>('window');
   const [pip, setPip] = useState<Window | null>(null);
   const [autoRead, setAutoRead] = useState(false);
   const [showTarget, setShowTarget] = useState(true);
@@ -108,13 +113,15 @@ export default function Home() {
     setBusy(false);
   }
   /** Take ONE still frame from the shared screen and open the Privacy Shield with it. Starts sharing first if needed (one browser dialog). */
-  async function captureInto(purpose: 'attach' | 'next' | 'replace', win?: Window) {
+  async function captureInto(purpose: 'attach' | 'next' | 'replace', win?: Window, hint?: 'window' | 'monitor') {
     setFormError('');
     const mine = epoch.current;
-    if (!share.active && !(await share.start(win))) { if (purpose !== 'attach' && mine === epoch.current) setPanel({ purpose }); return; }
+    if (hint) lastHint.current = hint;
+    if (!share.active && !(await share.start(win, hint ?? lastHint.current))) { if (purpose !== 'attach' && mine === epoch.current) setPanel({ purpose }); return; }
     if (mine !== epoch.current) return; // the session ended while a dialog was open
     const f = await share.grab();
     if (mine !== epoch.current) return;
+    if (f?.targetChanged) setConsent(null);   // a different window or screen: ask for consent again
     const note = f?.unchanged ? 'This picture looks the same as your last one. If you just did the step, wait a moment and take a new picture. If nothing should have changed, you can continue.'
       : f?.targetChanged ? 'You changed what you are sharing. Check that this picture shows the program you are learning.' : '';
     setPanel(f ? { purpose, file: f.file, note } : purpose === 'attach' ? null : { purpose });
@@ -136,7 +143,7 @@ export default function Home() {
     const api = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
     if (!api) return;
     try {
-      const w = await api.requestWindow({ width: 460, height: 720 });
+      const w = await api.requestWindow({ width: 340, height: 420 });
       for (const sheet of [...document.styleSheets]) {
         try { const st = w.document.createElement('style'); st.textContent = [...sheet.cssRules].map((r) => r.cssText).join('\n'); w.document.head.appendChild(st); }
         catch { if (sheet.href) { const l = w.document.createElement('link'); l.rel = 'stylesheet'; l.href = sheet.href; w.document.head.appendChild(l); } }
@@ -151,7 +158,7 @@ export default function Home() {
   function closeCompanion() { pip?.close(); setPip(null); }
 
   function newSession() {
-    share.stop();
+    share.stop(); setConsent(null); setSharePrompt(null);
     closeCompanion(); stopSpeaking();
     urls.current.forEach((u) => URL.revokeObjectURL(u)); urls.current = [];
     invalidate();
@@ -204,6 +211,7 @@ export default function Home() {
   function onShield(s: Sanitized) {
     const p = panel;
     setPanel(null);
+    setConsent({ stream: share.stream });
     const next: Shot = { blob: s.blob, url: URL.createObjectURL(s.blob), sampleId: s.sampleId, masks: s.masks };
     urls.current.push(next.url);
     setShot(next);
@@ -249,7 +257,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-16 pt-5 sm:px-8">
-      {share.stream && <ShareBar stream={share.stream} onStop={() => share.stop('Sharing stopped. Nothing more will be captured.')} />}
+      {share.stream && <ShareBar stream={share.stream} surface={share.surface} onStop={() => share.stop('Sharing stopped. Nothing more will be captured.')} />}
       {share.message && <p role="status" className="mb-4 rounded-2xl border-2 border-note bg-note-soft px-4 py-3 text-base">{share.message}</p>}
       <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
         <button type="button" className="flex items-center gap-3 rounded-xl" onClick={newSession} aria-label="TechBridge Coach, start over">
@@ -291,7 +299,7 @@ export default function Home() {
                     </div>
                   ) : (
                     <>
-                      <button type="button" className="btn btn-primary" disabled={!share.supported} onClick={() => void captureInto('attach')}><ScreenIcon /> Share my screen</button>
+                      <button type="button" className="btn btn-primary" disabled={!share.supported} onClick={() => setSharePrompt('attach')}><ScreenIcon /> Share my screen</button>
                       <button type="button" className="btn" onClick={() => setPanel({ purpose: 'attach' })}><ImageIcon /> Add a screenshot</button>
                     </>
                   )}
@@ -341,7 +349,7 @@ export default function Home() {
                       <div className="flex flex-wrap gap-2">
                         {share.active
                           ? <button type="button" className="btn btn-primary" onClick={() => void captureInto('replace')}><ScreenIcon /> Take a new picture of my screen</button>
-                          : share.supported && <button type="button" className="btn" onClick={() => void captureInto('replace')}><ScreenIcon /> Share my screen</button>}
+                          : share.supported && <button type="button" className="btn" onClick={() => setSharePrompt('replace')}><ScreenIcon /> Share my screen</button>}
                         <button type="button" className="btn" onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Replace screenshot</button>
                       </div>
                     </div>
@@ -351,7 +359,7 @@ export default function Home() {
                     <p className="text-xl font-bold">Show me your screen</p>
                     <p className="text-muted">A screenshot lets me point to the exact place. Press Windows + Shift + S, then Ctrl+V here.</p>
                     <div className="flex flex-wrap justify-center gap-2">
-                      {share.supported && <button type="button" className="btn btn-primary" onClick={() => void captureInto('replace')}><ScreenIcon /> {share.active ? 'Take a picture of my screen' : 'Share my screen'}</button>}
+                      {share.supported && <button type="button" className="btn btn-primary" onClick={() => (share.active ? void captureInto('replace') : setSharePrompt('replace'))}><ScreenIcon /> {share.active ? 'Take a picture of my screen' : 'Share my screen'}</button>}
                       <button type="button" className={share.supported ? 'btn' : 'btn btn-primary'} onClick={() => setPanel({ purpose: 'replace' })}><ImageIcon /> Add a screenshot</button>
                     </div>
                   </div>
@@ -481,13 +489,15 @@ export default function Home() {
         )}
       </main>
 
+      {sharePrompt && <ShareChoice onCancel={() => setSharePrompt(null)} onChoose={(h) => { const p = sharePrompt; setSharePrompt(null); void captureInto(p, undefined, h); }} />}
+
       {panel && !pip && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4 sm:p-8" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="shield-h" className="surface mx-auto max-w-3xl bg-paper p-5 sm:p-8">
             {panel.note && <p role="status" className="mb-4 rounded-xl border-2 border-note bg-note-soft p-3">{panel.note}</p>}
             <PrivacyShield
               key={panel.purpose + (panel.file?.name ?? '') + String(panel.file?.lastModified ?? '')}
-              onAnalyze={onShield} busy={busy} mode={mode} platform={platform === 'auto' ? 'windows' : platform}
+              onAnalyze={onShield} busy={busy} mode={mode} platform={platform === 'auto' ? 'windows' : platform} consented={consent !== null && consent.stream === share.stream}
               actionLabel={panel.purpose === 'attach' ? 'Use this screenshot' : 'Send this screenshot'} initialFile={panel.file} onCancel={() => setPanel(null)}
             />
           </div>
@@ -496,13 +506,13 @@ export default function Home() {
 
       {pip && view === 'workspace' && createPortal(
         <Companion
-          action={lastAction} side={last && !lastAction ? last.result : null} busy={busy} sharing={share.active} shareMessage={share.message}
+          action={lastAction} side={last && !lastAction ? last.result : null} busy={busy} sharing={share.active} sharingWhat={share.surface === 'monitor' ? 'entire screen' : share.surface === 'window' ? 'one window' : share.surface === 'browser' ? 'one tab' : ''} shareMessage={share.message}
           canSpeak={canSpeak} autoRead={autoRead} onAutoRead={setAutoRead}
           spotlight={shot && last?.shotUrl === shot.url ? { url: shot.url, target: spotTarget, show: showTarget } : null} onToggleTarget={() => setShowTarget(!showTarget)}
           panel={panel ? (
             <PrivacyShield
               key={'c' + panel.purpose + (panel.file?.name ?? '') + String(panel.file?.lastModified ?? '')}
-              onAnalyze={onShield} busy={busy} mode={mode} platform={platform === 'auto' ? 'windows' : platform}
+              onAnalyze={onShield} busy={busy} mode={mode} platform={platform === 'auto' ? 'windows' : platform} consented={consent !== null && consent.stream === share.stream}
               actionLabel={panel.purpose === 'attach' ? 'Use this screenshot' : 'Send this screenshot'} initialFile={panel.file} onCancel={() => setPanel(null)}
             />
           ) : null}

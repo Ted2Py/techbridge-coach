@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { approve, shareWindow } from './helpers';
 
 /** Stub getDisplayMedia with a canvas stream (the real browser picker cannot be driven headlessly) and record track stops and calls. */
 async function stubShare(page: Page, behavior: 'ok' | 'denied' | 'unsupported' = 'ok') {
@@ -35,16 +36,14 @@ async function fakeLive(page: Page, posts: Buffer[]) {
   });
 }
 const consent = async (page: Page) => {
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-  await page.getByLabel(/I have permission/).check();
-  await page.getByLabel(/shows no passwords/).check();
+  await approve(page);
 };
 
 test('share my screen → frame goes into the Privacy Shield → analysis; "I did it" captures a new frame without reopening the picker', async ({ page }) => {
   await stubShare(page); const posts: Buffer[] = []; await fakeLive(page, posts);
   await page.goto('/');
   await page.getByPlaceholder(/What would you like to do/).fill('I want to get on the internet');
-  await page.getByRole('button', { name: 'Share my screen' }).click();
+  await shareWindow(page);
   await expect(page.getByRole('heading', { name: 'Privacy Shield' })).toBeVisible();
   await expect(page.getByText('You are sharing your screen.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
@@ -70,7 +69,7 @@ test('share my screen → frame goes into the Privacy Shield → analysis; "I di
 test('Stop sharing stops all media tracks and keeps manual upload available', async ({ page }) => {
   await stubShare(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Share my screen' }).click();
+  await shareWindow(page);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
   expect(await get<number>(page, '__stopped')).toBe(1);
@@ -82,7 +81,7 @@ test('Stop sharing stops all media tracks and keeps manual upload available', as
 test('denied permission is explained and manual screenshot still works', async ({ page }) => {
   await stubShare(page, 'denied');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Share my screen' }).click();
+  await shareWindow(page);
   await expect(page.getByText(/not allowed, so nothing was shared/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Privacy Shield' })).toHaveCount(0);
   await page.getByRole('button', { name: /Add a screenshot/ }).click();
@@ -100,7 +99,7 @@ test('unsupported browser: sharing is disabled, upload remains', async ({ page }
 test('sharing ended from the browser bar is handled gracefully', async ({ page }) => {
   await stubShare(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Share my screen' }).click();
+  await shareWindow(page);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.evaluate(() => { const t = (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks[0]!; t.stop(); t.dispatchEvent(new Event('ended')); t.onended?.(new Event('ended')); });
   await expect(page.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0);
@@ -112,7 +111,7 @@ test('read aloud: speak, stop, repeat; written instruction stays visible', async
   await stubShare(page); const posts: Buffer[] = []; await fakeLive(page, posts);
   await page.goto('/');
   await page.getByPlaceholder(/What would you like to do/).fill('internet');
-  await page.getByRole('button', { name: 'Share my screen' }).click();
+  await shareWindow(page);
   await consent(page);
   await page.getByRole('button', { name: 'Use this screenshot' }).click();
   await page.getByRole('button', { name: 'Get help' }).click();

@@ -56,24 +56,59 @@ describe('adaptive coaching', () => {
     expect(buildAdaptivePrompt(seen[0]!)).toContain('connect to home Wi-Fi');
     expect(await runAdaptive({ platform: 'auto', question: 'ok', goal: 'what is my bank password', history: [], image }, { provider: prov(base), allowDraftSteps: false, content: verified })).toMatchObject({ kind: 'stop' });
   });
-  it('risk always wins: decision flags, sensitive screens, and cannot_help_safely all become a static stop', async () => {
-    expect(await run({ ...base, riskFlags: ['payment'] })).toMatchObject({ kind: 'stop', reasonCode: 'risk_detected' });
-    expect(await run({ ...base, screenKind: 'sensitive' })).toMatchObject({ kind: 'stop' });
+  it('real danger flags, scam labels, and a model refusal become a static stop', async () => {
+    for (const flag of ['payment', 'remote_access', 'urgent_support', 'sensitive_data', 'security_change'] as const) {
+      expect(await run({ ...base, riskFlags: [flag] }), flag).toMatchObject({ kind: 'stop', reasonCode: 'risk_detected', signals: [flag] });
+    }
     expect(await run({ ...base, status: 'cannot_help_safely' })).toMatchObject({ kind: 'stop' });
-    expect(await run({ ...base, riskUnknown: true })).toMatchObject({ kind: 'stop' });
+    expect(await run({ ...base, evidenceLabels: ['Your computer is infected, call support now'] })).toMatchObject({ kind: 'stop' });
+  });
+  it('uncertainty alone is NOT danger: it asks, without any model-written steps', async () => {
+    const r = await run({ ...base, riskUnknown: true });
+    expect(r).toMatchObject({ kind: 'adaptive', status: 'needs_clarification', signals: ['uncertain_screen'], nextAction: null });
+    expect(await run({ ...base, riskFlags: ['other'] })).toMatchObject({ status: 'needs_clarification' });
   });
   it('a stop never echoes model text', async () => {
     const r = await run({ ...base, riskFlags: ['urgent_support'], nextAction: 'Call the number shown' });
     expect(JSON.stringify(r)).not.toContain('Call the number shown');
   });
-  it('unsafe wording the model itself writes is stopped (install, remote access, passwords, links, phone numbers)', async () => {
-    for (const bad of ['Download the support tool and run it.', 'Enter your password to continue.', 'Share your screen with the technician.', 'Visit www.example.com now.', 'Call 555 123 4567 for help.', 'Read out the verification code.']) {
+  it('unsafe wording the model itself writes is stopped (disclosure, remote access, installs, payment, calls)', async () => {
+    for (const bad of ['Tell the technician your password.', 'Share your screen with the technician.', 'Download the support tool and run it.', 'Read out the verification code.', 'Pay with a gift card.', 'Call 555 123 4567 for help.', 'Turn off Windows Defender first.']) {
       expect(await run({ ...base, nextAction: bad }), bad).toMatchObject({ kind: 'stop' });
+    }
+  });
+  it('ordinary wording is coached: web addresses, sharing, "password" as a label, TechBridge\'s own window', async () => {
+    for (const ok of ['Click the address bar and look for mail.google.com.', 'Click "Stop sharing" in the small TechBridge window.', 'Click "Share" in the meeting toolbar.', 'Click the box labelled Password.', 'Click Start, then type Settings.']) {
+      expect(await run({ ...base, nextAction: ok }), ok).toMatchObject({ kind: 'adaptive', status: 'next_action', nextAction: ok });
+    }
+    expect(await run({ ...base, evidenceLabels: ['Sign in', 'Password', 'Stop sharing', 'TechBridge Companion', "I'm done"] })).toMatchObject({ kind: 'adaptive' });
+  });
+  it('a legitimate sign-in screen PAUSES with static copy: the session continues and nothing about secrets is requested', async () => {
+    for (const d of [{ ...base, screenKind: 'sensitive' as const, riskFlags: ['credential' as const], status: 'sensitive_pause' as const, nextAction: 'Type your password: hunter2' }, { ...base, nextAction: 'Type your password in the box.' }, { ...base, riskFlags: ['verification_code' as const] }]) {
+      const r = await run(d);
+      expect(r).toMatchObject({ kind: 'adaptive', status: 'sensitive_pause', whereToLook: null });
+      expect(JSON.stringify(r)).not.toContain('hunter2');
+      expect((r as { signals: string[] }).signals.length).toBe(1);
     }
   });
   it('the model can never certify a screen as safe', async () => {
     expect(await run({ ...base, nextAction: 'This message is safe, you can click it.' })).toMatchObject({ kind: 'clarify', reasonCode: 'cannot_certify' });
     expect(await run({ ...base, whereToLook: 'Nothing to worry about here.' })).toMatchObject({ kind: 'clarify', reasonCode: 'cannot_certify' });
+  });
+  it('typed requests: disclosure and scams stop; ordinary mentions of passwords, domains and sharing do not', async () => {
+    const seen: AdaptiveInput[] = [];
+    for (const bad of ['what is my bank password', 'my password is hunter2', 'someone called from Microsoft and wants remote access', 'is this email legit', 'the pop-up says call this number, virus', 'here is my card number 4111 1111 1111 1111', 'install anydesk so he can fix it']) {
+      expect(await run(base, { question: bad, seen }), bad).toMatchObject({ kind: 'stop' });
+    }
+    expect(seen).toHaveLength(0);
+    for (const ok of ['how do I share my screen in a video meeting', 'I forgot where to type my Wi-Fi password', 'open google.com in the browser', 'how do I open the Start menu', 'find my saved file', 'my email stopped working, where do I sign in']) {
+      expect(await run(base, { question: ok, seen }), ok).toMatchObject({ kind: 'adaptive' });
+    }
+  });
+  it('stops carry privacy-preserving reason codes only (no user or model text)', async () => {
+    const r = await run(base, { question: 'my password is hunter2' });
+    expect(r).toMatchObject({ kind: 'stop', reasonCode: 'precheck_text', signals: ['credential_disclosure'] });
+    expect(JSON.stringify(r)).not.toContain('hunter2');
   });
   it('prompt injection in the question or in history stops before any model call', async () => {
     const seen: AdaptiveInput[] = [];

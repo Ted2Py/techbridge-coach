@@ -1,6 +1,6 @@
 import type { Target } from './contracts';
 import type { Mask } from './redaction';
-import { screenText } from './safety';
+import { assessModelText } from './risk';
 
 /**
  * VISUAL SPOTLIGHT. The model may point at ONE element on the screenshot it was shown, as [ymin, xmin, ymax, xmax] on a 0..1000 scale
@@ -20,7 +20,7 @@ export function cleanTarget(raw: unknown): Target | undefined {
   if (ymax! - ymin! < MIN_SIDE || xmax! - xmin! < MIN_SIDE) return undefined;
   if ((ymax! - ymin!) * (xmax! - xmin!) > MAX_AREA) return undefined;
   const text = typeof label === 'string' ? label.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
-  if (text && screenText(text).risky) return undefined;
+  if (text && assessModelText([text]).level !== 'ok') return undefined;
   return { box: [Math.round(ymin!), Math.round(xmin!), Math.round(ymax!), Math.round(xmax!)], label: text || 'Click here' };
 }
 

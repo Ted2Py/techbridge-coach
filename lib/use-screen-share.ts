@@ -14,7 +14,10 @@ export type ShareState = {
   stream: MediaStream | null;
   /** Plain-language note about the last start/stop/capture problem. Empty when all is well. */
   message: string;
-  start: (win?: Window) => Promise<boolean>;
+  /** What the learner chose in the browser's own picker: the entire screen, one window, or one tab. Never chosen by us. */
+  surface: 'monitor' | 'window' | 'browser' | null;
+  /** `hint` only suggests which tab the browser's picker shows first. It never selects anything. */
+  start: (win?: Window, hint?: 'window' | 'monitor') => Promise<boolean>;
   stop: (note?: string) => void;
   /** One still frame, or null (with `message` set). `unchanged`: looks the same as the previous frame. `targetChanged`: the user switched what is shared. */
   grab: () => Promise<Frame | null>;
@@ -52,6 +55,7 @@ export function useScreenShare(): ShareState {
   const supported = useSyncExternalStore(() => () => undefined, () => typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function', () => false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [message, setMessage] = useState('');
+  const [surface, setSurface] = useState<ShareState['surface']>(null);
 
   const stop = useCallback((note = '') => {
     epoch.current += 1;
@@ -61,6 +65,7 @@ export function useScreenShare(): ShareState {
     s?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     if (videoRef.current) { videoRef.current.pause(); videoRef.current.srcObject = null; videoRef.current = null; }
     setStream(null);
+    setSurface(null);
     setMessage(note);
   }, []);
 
@@ -70,7 +75,7 @@ export function useScreenShare(): ShareState {
     streamRef.current = null;
   }, []);
 
-  const start = useCallback(async (win?: Window) => {
+  const start = useCallback(async (win?: Window, hint?: 'window' | 'monitor') => {
     setMessage('');
     const mine = epoch.current;
     const md = (win ?? window).navigator.mediaDevices;
@@ -81,7 +86,7 @@ export function useScreenShare(): ShareState {
     if (streamRef.current) return true;
     try {
       // selfBrowserSurface:'exclude' hides this very tab from Chrome's picker so TechBridge cannot capture itself by accident.
-      const s = await md.getDisplayMedia({ video: true, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', preferCurrentTab: false } as DisplayMediaStreamOptions);
+      const s = await md.getDisplayMedia({ video: hint ? { displaySurface: hint } : true, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', preferCurrentTab: false } as DisplayMediaStreamOptions);
       if (epoch.current !== mine) { s.getTracks().forEach((t) => t.stop()); return false; } // session ended while the permission dialog was open
       const track = s.getVideoTracks()[0];
       if (!track) { s.getTracks().forEach((t) => t.stop()); setMessage('No picture was shared. You can add a screenshot instead.'); return false; }
@@ -93,6 +98,8 @@ export function useScreenShare(): ShareState {
       if (epoch.current !== mine) { s.getTracks().forEach((t) => { t.onended = null; t.stop(); }); v.srcObject = null; return false; }
       labelRef.current = track.label;
       streamRef.current = s; videoRef.current = v;
+      const ds = (track.getSettings() as { displaySurface?: string }).displaySurface;
+      setSurface(ds === 'monitor' || ds === 'window' || ds === 'browser' ? ds : null);
       setStream(s);
       return true;
     } catch (e) {
@@ -124,5 +131,5 @@ export function useScreenShare(): ShareState {
     return { file: new File([blob], 'shared-screen.png', { type: 'image/png' }), unchanged, targetChanged };
   }, [stop]);
 
-  return { supported, active: !!stream, stream, message, start, stop, grab };
+  return { supported, active: !!stream, stream, surface, message, start, stop, grab };
 }

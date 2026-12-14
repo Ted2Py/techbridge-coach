@@ -2,6 +2,11 @@
 // SAFETY: getDisplayMedia is replaced by a canvas stream that draws a SYNTHETIC demo image. The real screen is never captured here.
 import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
+async function approve(p) {
+  await p.getByAltText(/exact sanitized image/).waitFor({ timeout: 20000 });
+  const cb = p.getByLabel(/I understand this picture will be sent/);
+  if (await cb.count()) await cb.check();
+}
 const url = process.env.APP_URL ?? 'http://localhost:3000';
 const img = (n) => 'data:image/png;base64,' + readFileSync(`public/demo/${n}.png`).toString('base64');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -18,11 +23,10 @@ await page.goto(url);
 await page.screenshot({ path: 'docs/screenshots/gate-c-1-home.png' });
 await page.getByRole('textbox').first().fill('I want to get on the internet at home');
 await page.getByRole('button', { name: 'Share my screen' }).click();
+await page.getByRole('button', { name: 'Share one window' }).click();
 await page.getByRole('heading', { name: 'Privacy Shield' }).waitFor({ timeout: 20000 });
 await page.screenshot({ path: 'docs/screenshots/gate-c-10-share-shield.png' });
-await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-await page.getByLabel(/I have permission/).check();
-await page.getByLabel(/shows no passwords/).check();
+await approve(page);
 await page.getByRole('button', { name: 'Use this screenshot' }).click();
 await page.getByRole('button', { name: 'Get help' }).click();
 await page.locator('h2#next-h').waitFor({ timeout: 60000 });
@@ -32,9 +36,7 @@ await page.evaluate((d) => window.__setFrame(d), img('wifi-networks'));
 await page.waitForTimeout(600);
 await page.getByRole('button', { name: 'I did it' }).click();
 await page.getByRole('heading', { name: 'Privacy Shield' }).waitFor({ timeout: 20000 });
-await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-await page.getByLabel(/I have permission/).check();
-await page.getByLabel(/shows no passwords/).check();
+await approve(page);
 await page.screenshot({ path: 'docs/screenshots/gate-c-12-share-next-frame.png' });
 await page.getByRole('button', { name: 'Send this screenshot' }).click();
 await page.locator('h2#next-h').waitFor({ timeout: 60000 });

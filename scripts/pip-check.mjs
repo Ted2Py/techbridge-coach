@@ -1,5 +1,10 @@
 // REAL Document Picture-in-Picture in Chrome with SYNTHETIC content only (mocked API, canvas stream). No real screen or window is captured.
 import { chromium } from '@playwright/test';
+async function approve(p) {
+  await p.getByAltText(/exact sanitized image/).waitFor({ timeout: 20000 });
+  const cb = p.getByLabel(/I understand this picture will be sent/);
+  if (await cb.count()) await cb.check();
+}
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1280,860'] });
 const ctx = await browser.newContext({ viewport: { width: 1200, height: 780 } });
 const page = await ctx.newPage();
@@ -13,9 +18,8 @@ await page.route('**/api/coach', (r) => r.fulfill({ json: { kind: 'adaptive', mo
 await page.goto(process.env.APP_URL ?? 'http://localhost:3000');
 await page.getByRole('textbox').first().fill('connect to wifi');
 await page.getByRole('button', { name: 'Share my screen' }).click();
-await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-await page.getByLabel(/I have permission/).check();
-await page.getByLabel(/shows no passwords/).check();
+await page.getByRole('button', { name: 'Share one window' }).click();
+await approve(page);
 await page.getByRole('button', { name: 'Use this screenshot' }).click();
 await page.getByRole('button', { name: 'Get help' }).click();
 await page.locator('#next-h').waitFor();

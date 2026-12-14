@@ -9,7 +9,7 @@ export function SkillCardView({ card, name, onName }: { card: SessionCard; name:
       <p className="text-xl"><span className="font-bold">{i.n}.</span> {i.text}</p>
       {i.whereToLook && <p className="mt-1 text-base text-muted">Where to look: {i.whereToLook}</p>}
       {i.why && <p className="text-base text-muted">Why: {i.why}</p>}
-      <p className="mt-1 text-sm font-bold text-muted">{i.origin === 'verified' ? 'Verified instruction' : i.origin === 'draft' ? 'Draft or sample, not verified' : 'AI-generated, not independently verified'}</p>
+      <p className="mt-1 text-sm font-bold text-muted">{i.origin === 'verified' ? 'Verified instruction' : i.origin === 'draft' ? 'Draft or sample, not verified' : i.origin === 'private' ? 'Private step, done by you' : 'AI-generated, not independently verified'}</p>
     </li>
   );
   return (

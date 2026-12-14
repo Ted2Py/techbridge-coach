@@ -10,7 +10,7 @@ export type Turn = { id: number; ask: string; result: CoachResult; mark: Mark; h
   shotUrl?: string; masks?: Mask[] };
 
 /** verified = curated AND human-verified AND live; draft = curated but unverified or sample-mode simulation; ai = model-written. */
-export type Origin = 'verified' | 'draft' | 'ai';
+export type Origin = 'verified' | 'draft' | 'ai' | 'private';
 
 /** A normalized "thing to do" taken from a result, whether verified-curated or AI-written. */
 export type Action = {
@@ -32,8 +32,8 @@ export function actionOf(r: CoachResult, content: Content = DEFAULT_CONTENT): Ac
       source: src ? { title: src.title, url: src.url, reviewed: src.reviewedDate !== null } : { title: r.source.title, url: r.source.url, reviewed: r.source.reviewedDate !== null },
     };
   }
-  if (r.kind === 'adaptive' && r.status === 'next_action' && r.nextAction) {
-    return { text: r.nextAction, whereToLook: r.whereToLook, why: r.why, hint: r.hint, origin: 'ai' };
+  if (r.kind === 'adaptive' && (r.status === 'next_action' || r.status === 'sensitive_pause') && r.nextAction) {
+    return { text: r.nextAction, whereToLook: r.whereToLook, why: r.why, hint: r.hint, origin: r.status === 'sensitive_pause' ? 'private' : 'ai' };
   }
   return null;
 }

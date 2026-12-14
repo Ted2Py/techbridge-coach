@@ -24,12 +24,15 @@ const Icon = {
 export function ActionCard({ action, showHint, onHint }: { action: Action; showHint: boolean; onHint: () => void }) {
   const verified = action.origin === 'verified';
   const draft = action.origin === 'draft';
+  const priv = action.origin === 'private';
   return (
     <section aria-labelledby="next-h" className="surface space-y-5 p-6 sm:p-8">
       <div className="flex flex-wrap items-center gap-2">
         {verified
           ? <span className="chip bg-brand-soft text-brand-dark">{Icon.check} Verified instruction · checked on a real device</span>
-          : draft
+          : priv
+            ? <span className="chip bg-info-soft text-info">{Icon.check} Private step · you do this part yourself</span>
+            : draft
             ? <span className="chip bg-note-soft text-note">{Icon.spark} Sample or draft instruction · not verified</span>
             : <span className="chip bg-note-soft text-note">{Icon.spark} AI-generated guidance · not independently verified</span>}
       </div>
@@ -46,7 +49,7 @@ export function ActionCard({ action, showHint, onHint }: { action: Action; showH
       {(verified || draft) && action.source && (
         <p className="text-sm text-muted">Source: <a className="inline-block py-1 font-bold text-brand-dark underline" href={action.source.url} target="_blank" rel="noopener noreferrer">{action.source.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
       )}
-      {!verified && <p className="text-sm text-muted">{draft ? 'This instruction has not been checked on a real device. ' : ''}Compare this with your real screen before you click. If it does not match, say so below.</p>}
+      {!verified && !priv && <p className="text-sm text-muted">{draft ? 'This instruction has not been checked on a real device. ' : ''}Compare this with your real screen before you click. If it does not match, say so below.</p>}
     </section>
   );
 }
@@ -58,6 +61,7 @@ export function SideCard({ result, onNeedShot }: { result: CoachResult; onNeedSh
         <h2 id="r-h" className="flex items-center gap-2 text-3xl font-bold text-stop">{Icon.stop} Please stop here</h2>
         <p className="mt-3 text-lg">{result.reason}</p>
         <ul className="mt-3 list-disc space-y-1 pl-6 text-lg">{result.guidance.map((g) => <li key={g}>{g}</li>)}</ul>
+        {result.signals && result.signals.length > 0 && <p className="mt-3 text-xs text-muted">Reference: {result.signals.join(', ')}</p>}
         {result.learnMore && <p className="mt-3">Learn more: <a className="inline-block py-2 font-bold text-info underline" href={result.learnMore.url} target="_blank" rel="noopener noreferrer">{result.learnMore.title}<span className="sr-only"> (opens in a new tab)</span></a></p>}
       </section>
     );

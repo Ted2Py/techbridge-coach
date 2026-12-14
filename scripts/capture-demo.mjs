@@ -13,10 +13,9 @@ const log = [];
 async function attach(file, label = 'Use this screenshot') {
   const buf = Buffer.from(await (await fetch(`${url}/demo/${file}`)).arrayBuffer());
   await page.locator('[role=dialog] input[type=file]').setInputFiles({ name: file, mimeType: 'image/png', buffer: buf });
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
   await page.getByAltText(/exact sanitized image/).waitFor({ timeout: 20000 });
-  await page.getByLabel(/I have permission/).check();
-  await page.getByLabel(/shows no passwords/).check();
+  const cb = page.getByLabel(/I understand this picture will be sent/);
+  if (await cb.count()) await cb.check();
   await page.getByRole('button', { name: label }).click();
 }
 async function ask(question, file) {
