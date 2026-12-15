@@ -1,7 +1,7 @@
 export type VisionConfig =
   | { ok: true; provider: 'fixture'; allowDraftSteps: boolean; extraHosts: string[] }
   | { ok: true; provider: 'local'; baseUrl: string; model: string; apiKey?: string; allowDraftSteps: false }
-  | { ok: true; provider: 'gemini'; apiKey: string; model: string; allowDraftSteps: false }
+  | { ok: true; provider: 'gemini'; apiKey: string; model: string; allowDraftSteps: false; /** Only on a hosted deployment: every request must carry this code. */ accessCode?: string; extraHosts?: string[] }
   | { ok: false; message: string };
 
 export type LiveConfig = Extract<VisionConfig, { provider: 'local' | 'gemini' }>;
@@ -34,7 +34,13 @@ export function readVisionConfig(env: Record<string, string | undefined> = proce
     const extraHosts = (env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
     return { ok: true, provider: 'fixture', allowDraftSteps: env.ALLOW_UNVERIFIED_STEPS === 'true', extraHosts };
   }
-  if (isHostedPlatform(env)) return { ok: false, message: 'Live providers are disabled on hosting platforms. Run locally.' };
+  // Hosted live mode is OFF unless explicitly enabled AND protected by an access code (>= 12 chars) AND pinned to named hosts.
+  const hosted = isHostedPlatform(env);
+  const hostedLive = hosted && provider === 'gemini' && env.HOSTED_LIVE === 'true';
+  const accessCode = env.ACCESS_CODE?.trim();
+  const extraHosts = (env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (hosted && !hostedLive) return { ok: false, message: 'Live providers are disabled on hosting platforms unless HOSTED_LIVE=true with an ACCESS_CODE. Run locally.' };
+  if (hostedLive && (!accessCode || accessCode.length < 12 || extraHosts.length === 0)) return { ok: false, message: 'Hosted live mode needs ACCESS_CODE (12+ characters) and ALLOWED_HOSTS.' };
   if (provider === 'local') {
     const model = env.VISION_MODEL?.trim();
     if (!model) return { ok: false, message: 'VISION_MODEL is not set.' };
@@ -53,7 +59,7 @@ export function readVisionConfig(env: Record<string, string | undefined> = proce
     const model = env.GEMINI_MODEL?.trim();
     if (!apiKey) return { ok: false, message: 'GEMINI_API_KEY is not set.' };
     if (!model) return { ok: false, message: 'GEMINI_MODEL is not set.' };
-    return { ok: true, provider: 'gemini', apiKey, model, allowDraftSteps: false };
+    return { ok: true, provider: 'gemini', apiKey, model, allowDraftSteps: false, ...(hostedLive ? { accessCode, extraHosts } : {}) };
   }
   return { ok: false, message: `VISION_PROVIDER "${provider}" is not available in this build.` };
 }

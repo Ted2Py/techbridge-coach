@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const c = readVisionConfig();
   return Response.json(
-    { mode: c.ok ? c.provider : 'unavailable', reason: c.ok ? null : c.message, steps: contentCounts() },
+    { mode: c.ok ? c.provider : 'unavailable', needsCode: c.ok && 'accessCode' in c && !!c.accessCode, reason: c.ok ? null : c.message, steps: contentCounts() },
     { headers: { 'cache-control': 'no-store' } },
   );
 }

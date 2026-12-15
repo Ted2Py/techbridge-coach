@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { addMask, createPreview, makeImage, near, previewPixel, sha256, startSession, withExifOrientation } from './helpers';
+import { addMask, approve, createPreview, makeImage, near, previewPixel, sha256, startSession, withExifOrientation } from './helpers';
 
 const RED = [255, 0, 0], BLUE = [0, 0, 255], BLACK = [0, 0, 0];
 // left half red, right half blue
@@ -11,6 +11,7 @@ test.describe('real upload and redaction', () => {
     await startSession(page);
     const png = await makeImage(page, 3200, 1600, 'png', halves);
     await page.setInputFiles('#file', { name: 'big.png', mimeType: 'image/png', buffer: png });
+    await page.getByRole('button', { name: 'Cover private areas' }).click();
     await expect(page.getByLabel(/Screenshot editor/)).toBeVisible();
     await addMask(page, 50, 0, 50, 50);       // top-right quadrant
     await addMask(page, 40, 25, 30, 50);      // overlaps the first, and extends left over red
@@ -64,42 +65,42 @@ test.describe('real upload and redaction', () => {
     expect(near(bottom.rgb, BLUE, 60)).toBe(true);
   });
 
-  test('stale consent: any edit or new image clears consent and disables Analyze', async ({ page }) => {
+  test('one consent per session; the picture is prepared automatically; edits regenerate it; a new picture never inherits covered areas', async ({ page }) => {
+    await page.route('**/api/mode', (r) => r.fulfill({ json: { mode: 'gemini', reason: null, steps: { verified: 10, draft: 0 } } }));
+    await page.route('**/api/coach', (r) => r.fulfill({ json: { kind: 'clarify', mode: 'gemini', reasonCode: 'test', message: 'intercepted' } }));
     await startSession(page);
     const png = await makeImage(page, 600, 800, 'png', halves);
-    await page.getByRole('button', { name: 'Settings home' }).click();
+    await page.setInputFiles('#file', { name: 'a.png', mimeType: 'image/png', buffer: png });
+    await createPreview(page);                                             // no "create preview" step
+    const send = page.getByRole('button', { name: 'Use this screenshot' });
+    await expect(send).toBeDisabled();                                     // consent not given yet
+    await page.getByLabel(/I understand this picture will be sent/).check();
+    await expect(send).toBeEnabled();
+    // optional cover controls: a new box regenerates the picture and Send stays available (no second consent)
+    await page.getByRole('button', { name: 'Cover private areas' }).click();
+    const before = (await previewPixel(page, 0.1, 0.1)).rgb;
+    await addMask(page, 0, 0, 50, 50);
+    await expect.poll(async () => near((await previewPixel(page, 0.1, 0.1)).rgb, [0, 0, 0])).toBe(true);
+    expect(near(before, [0, 0, 0])).toBe(false);
+    await expect(send).toBeEnabled();
+    await send.click();                                                    // attach; consent is now recorded for the session
+    await page.getByPlaceholder(/What would you like to do/).fill('help me');
+    await page.getByRole('button', { name: 'Get help' }).click();
+    await expect(page.getByText('intercepted')).toBeVisible();
+    // next picture in the same session: no checkbox, no repeated terms, and the old mask is NOT reused
+    await page.getByRole('button', { name: 'Replace screenshot' }).click();
+    await page.setInputFiles('#file', { name: 'b.png', mimeType: 'image/png', buffer: png });
     await createPreview(page);
-    await page.getByLabel(/I have permission/).check();
-    await page.getByLabel(/shows no passwords/).check();
-    await expect(page.getByRole('button', { name: 'Analyze this screen' })).toBeEnabled();
-    // add mask -> preview + checkboxes disappear
-    await addMask(page, 10, 10, 20, 20);
-    await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
-    await createPreview(page);
-    await expect(page.getByLabel(/I have permission/)).not.toBeChecked();   // fresh preview starts unchecked
-    await page.getByLabel(/I have permission/).check();
-    await page.getByLabel(/shows no passwords/).check();
-    await expect(page.getByRole('button', { name: 'Analyze this screen' })).toBeEnabled();
-    // remove mask -> invalidated
-    await page.getByRole('button', { name: /Remove box 1/ }).click();
-    await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
-    // clear all, new upload -> invalidated
-    await createPreview(page);
-    await page.getByLabel(/I have permission/).check();
-    await page.setInputFiles('#file', { name: 'new.png', mimeType: 'image/png', buffer: png });
-    await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
-    // choosing a different sample -> invalidated
-    await createPreview(page);
-    await page.getByLabel(/I have permission/).check();
-    await page.getByRole('button', { name: 'Home Screen' }).click();
-    await expect(page.getByLabel(/I have permission/)).toHaveCount(0);
+    await expect(page.getByLabel(/I understand this picture will be sent/)).toHaveCount(0);
+    expect(near((await previewPixel(page, 0.1, 0.1)).rgb, RED, 60)).toBe(true);   // top-left is uncovered red again
+    await expect(page.getByRole('button', { name: 'Send this screenshot' })).toBeEnabled();
   });
 
   test('live-style request sends EXACTLY the previewed bytes, not the original file, and no sample label', async ({ page }) => {
     // Pretend the server is in Gemini mode, but intercept the request: nothing leaves the machine.
     await page.route('**/api/mode', (r) => r.fulfill({ json: { mode: 'gemini', reason: null, steps: { verified: 0, draft: 12 } } }));
     let posted: Buffer | null = null;
-    await page.route('**/api/analyze', async (r) => { posted = r.request().postDataBuffer(); await r.fulfill({ json: { kind: 'clarify', mode: 'gemini', reasonCode: 'test', message: 'intercepted' } }); });
+    await page.route('**/api/coach', async (r) => { posted = r.request().postDataBuffer(); await r.fulfill({ json: { kind: 'clarify', mode: 'gemini', reasonCode: 'test', message: 'intercepted' } }); });
     await startSession(page);
     const original = await makeImage(page, 800, 600, 'png', halves);
     await page.setInputFiles('#file', { name: 'orig.png', mimeType: 'image/png', buffer: original });
@@ -111,9 +112,10 @@ test.describe('real upload and redaction', () => {
       let s = ''; for (const b of buf) s += String.fromCharCode(b);
       return btoa(s);
     }), 'base64');
-    await page.getByLabel(/I have permission/).check();
-    await page.getByLabel(/shows no passwords/).check();
-    await page.getByRole('button', { name: 'Analyze this screen' }).click();
+    await approve(page);
+    await page.getByRole('button', { name: 'Use this screenshot' }).click();
+    await page.getByPlaceholder(/What would you like to do/).fill('help me with this');
+    await page.getByRole('button', { name: 'Get help' }).click();
     await expect(page.getByText('intercepted')).toBeVisible();
 
     expect(posted).not.toBeNull();

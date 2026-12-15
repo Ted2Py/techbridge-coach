@@ -67,7 +67,7 @@ describe('live mode (loopback only, same-origin only)', () => {
     name: 'spy', mode: 'local',
     analyze: async (i) => {
       if (i.image) seen.push(i.image.bytes);
-      return { screenKind: 'supported', screenStateId: 'settings-home', evidenceLabels: ['Display & Brightness'], match: 'clear', riskFlags: [], riskUnknown: false, candidateStepId: 'text-size-01-open-display' };
+      return { screenKind: 'supported', screenStateId: 'settings-home', evidenceLabels: ['Display & Brightness'], match: 'clear', riskFlags: [], riskUnknown: false, platform: 'ios', candidateStepId: 'text-size-01-open-display' };
     },
   };
   const call = (req: Request, opts: Parameters<typeof handleAnalyze>[3] = { content: verified }) => handleAnalyze(req, liveCfg, spy, opts);
@@ -108,11 +108,12 @@ describe('live mode (loopback only, same-origin only)', () => {
     let t = 0; const lim = createRateLimiter(1, 100, () => t);
     expect(lim()).toBe(true); expect(lim()).toBe(false); t = 101; expect(lim()).toBe(true);
   });
-  it('real (all-draft) content never reaches a live provider, so the provider is not even called', async () => {
+  it('real (all-draft) content: the live model only screens the screen (no candidates) and can never yield a guide', async () => {
     seen.length = 0;
     const res = await handleAnalyze(makeLiveRequest(), liveCfg, spy);
     expect(await res.json()).toMatchObject({ kind: 'clarify', reasonCode: 'no_verified_steps' });
-    expect(seen).toHaveLength(0);
+    expect(seen).toHaveLength(1);
+    expect(JSON.stringify(seen[0])).not.toMatch(/-0\d-/); // no draft step id was ever offered to the live model
   });
   it('provider timeout/failure returns 502 error, not a guess', async () => {
     const dead: VisionProvider = { name: 'd', mode: 'local', analyze: async () => { throw new Error('down'); } };

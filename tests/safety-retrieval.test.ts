@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCandidates, getSource, SOURCES, STEPS, contentCounts } from '@/lib/retrieval';
 import { screenLabels, screenText } from '@/lib/safety';
 import { isHostedPlatform, isLoopbackHost, readVisionConfig } from '@/lib/config';
-import { ENABLED_TASKS, GOAL_IDS } from '@/lib/contracts';
+import { GOAL_PLATFORMS, ENABLED_TASKS, GOAL_IDS } from '@/lib/contracts';
 
 const MUST_STOP = [
   'my password is', 'Enter your password', 'Enter your passcode', 'enter your PIN', 'Forgot PIN', 'PIN code',
@@ -32,29 +32,36 @@ describe('screenText: contextual rules', () => {
 
 describe('retrieval', () => {
   it('only returns draft steps when explicitly allowed', () => {
-    expect(getCandidates('text-size', { allowDraft: false })).toHaveLength(0);
-    expect(getCandidates('text-size', { allowDraft: true })).toHaveLength(3);
+    expect(getCandidates('text-size', { allowDraft: false, platform: 'ios' })).toHaveLength(0);
+    expect(getCandidates('text-size', { allowDraft: true, platform: 'ios' })).toHaveLength(3);
   });
   it('every enabled task has steps; disabled/non-task goals have none', () => {
-    for (const g of ENABLED_TASKS) expect(getCandidates(g, { allowDraft: true, variant: 'on' }).length, g).toBeGreaterThan(0);
-    for (const g of GOAL_IDS.filter((x) => !ENABLED_TASKS.includes(x))) expect(getCandidates(g, { allowDraft: true })).toEqual([]);
+    for (const g of ENABLED_TASKS) for (const pl of GOAL_PLATFORMS[g]) expect(getCandidates(g, { allowDraft: true, platform: pl, variant: 'on' }).length, g).toBeGreaterThan(0);
+    // a goal never returns steps for the other platform
+    expect(getCandidates('win-text-size', { allowDraft: true, platform: 'ios' })).toEqual([]);
+    expect(getCandidates('text-size', { allowDraft: true, platform: 'windows' })).toEqual([]);
+    for (const g of GOAL_IDS.filter((x) => !ENABLED_TASKS.includes(x))) expect(getCandidates(g, { allowDraft: true, platform: 'ios' })).toEqual([]);
   });
   it('flashlight steps are filtered by variant', () => {
-    const ids = (v: 'on' | 'off') => getCandidates('flashlight', { allowDraft: true, variant: v }).map((s) => s.id);
+    const ids = (v: 'on' | 'off') => getCandidates('flashlight', { allowDraft: true, platform: 'ios', variant: v }).map((s) => s.id);
     expect(ids('on')).toContain('flashlight-02-turn-on');
     expect(ids('on')).not.toContain('flashlight-03-turn-off');
     expect(ids('off')).toContain('flashlight-03-turn-off');
     expect(ids('off')).not.toContain('flashlight-02-turn-on');
   });
-  it('every step has a source, ids are unique, sources are https support.apple.com', () => {
+  it('every step has a source, ids are unique, sources are https on an allowed official host, platform-matched', () => {
     expect(new Set(STEPS.map((s) => s.id)).size).toBe(STEPS.length);
     for (const s of STEPS) expect(getSource(s.sourceId)).toBeDefined();
-    for (const s of SOURCES) expect(new URL(s.url).hostname).toBe('support.apple.com');
+    for (const s of SOURCES) expect(new URL(s.url).hostname).toBe(s.platform === 'ios' ? 'support.apple.com' : 'support.microsoft.com');
+    for (const s of STEPS) expect(getSource(s.sourceId)!.platform).toBe(s.platform);
   });
-  it('honest counts: nothing is verified yet', () => {
-    expect(contentCounts()).toEqual({ verified: 0, draft: 12 });
-    for (const s of STEPS) { expect(s.osVerified).toBeNull(); expect(s.verifiedDate).toBeNull(); }
-    for (const s of SOURCES) expect(s.reviewedDate).toBeNull();
+  it('honest counts: only what the student ran is verified', () => {
+    // Windows: the student ran all 10 steps on Windows 11 26H2 (2026-12-14). iPhone: nothing verified. Windows sources reviewed by the student 2026-12-14; iPhone sources not.
+    expect(contentCounts()).toEqual({ verified: 10, draft: 12 });
+    expect(contentCounts(undefined, 'ios')).toEqual({ verified: 0, draft: 12 });
+    for (const s of STEPS.filter((x) => x.platform === 'ios')) { expect(s.osVerified).toBeNull(); expect(s.verifiedDate).toBeNull(); }
+    for (const s of STEPS.filter((x) => x.status === 'verified')) { expect(s.osVerified).toMatch(/26H2/); expect(s.verifiedDate).toBe('2026-12-14'); }
+    for (const s of SOURCES) expect(s.reviewedDate).toBe(s.platform === 'windows' ? '2026-12-14' : null);
   });
 });
 

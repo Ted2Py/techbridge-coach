@@ -1,3 +1,124 @@
+# Final targeted fixes (2026-12-14)
+**Stable fallback:** tag `stable-pre-final-fixes` (commit 9afeb90). No redesign, no new provider.
+1. **Reusable guide from a finished session.** "Finish session" now opens a choice: *Practice now / Save a reusable guide / Finish*. One text-only request (`POST /api/lesson`, `lib/lesson*.ts`, same access rules and rate limit as coaching, no image) sends the scrubbed goal, the bounded conversation and ONLY the steps you confirmed. Gemini returns a general skill (title, ordered steps, an objective per step, two hints, card tips); output is validated (Zod), scrubbed of emails/links/dates/numbers, screened by the model-text risk policy, and limited to confirmed steps + 2. Labelled "AI-generalized, not independently verified". On any failure (fixture mode, timeout, invalid/unsafe output) an honest guide built from the confirmed steps is used. One-time tasks (`reusable:false`) say so and practice becomes optional. The card shows the reusable guide and a separate "What you did this time". Live Gemini check on a synthetic Zoom-from-Gmail session produced "How to join a Zoom meeting from an email invitation" with no names, dates or ids.
+2. **Wording.** Practice, confirmation and card now speak to the learner ("you", "I finished this step", "I did it on my own"); no "volunteer"/"learner" third person. Each practice step shows its **objective before any hint**; only the solution is withheld. Outcomes are self-reported.
+3. **Conversation context.** `contextFor` (lib/session.ts) keeps a bounded (14) conversation (goal, your explanations, clarification Q&A, last 3 suggestions) in React state, scrubbed, re-sent with every request (`context` form field) incl. new screenshots, voice questions and Companion Mode; the prompt treats stated facts as true. No storage, no old images.
+4. **Home voice.** Talk button on the home page (text-only mode): speech fills the question box for review, never starts coaching, even for command-like phrases; microphone disclosure kept.
+5. **Read-aloud repaired.** Found with REAL Chrome speech (`node scripts/speech-check.mjs`, real voices, audio unmuted): a cleanup effect in `ReadAloud` cancelled the automatic reading of every new instruction, so only the first was ever spoken. Fixed (it only stops speech it started). Also hardened `lib/speech.ts` (voices loaded async, cancel-then-speak delay, utterance kept alive, 3 s no-start watchdog with a visible fallback message). Enabling is an explicit click. After the fix real Chrome: first instruction, each new instruction once, Repeat and Stop all behaved. NOT tested: Document PiP window audio specifically, Edge, the student's speakers.
+6. **Checks.** tsc, lint, build, Vitest 231, Playwright 37 (synthetic only; real-desktop tests never run automatically).
+
+---
+
+# Final usability corrections (2026-12-14, after the student's own test)
+**Stable fallbacks:** tags `stable-pre-companion` (before Companion Mode) and `stable-pre-usability` (before this change).
+1. **False safety stops fixed** (`lib/risk.ts`, used by `lib/adaptive.ts`; wizard-path `lib/safety.ts` untouched). Three outcomes: *ok* (coach), *pause* (legitimate sign-in/password/code screen or typing request: static "do this private step yourself" card, session continues, step is recorded on the skill card as a private step done by you), *stop* (credential disclosure or requests for secrets, card/ID numbers, payments, scam narratives, remote-access requests, malicious downloads, security-tool changes, prompt injection, asking us to certify content, model-declared unsafe). Bare words ("password", "sign in"), web addresses, "screen sharing" and TechBridge's own companion text no longer stop anything. `riskUnknown` alone now asks a clarifying question without steps. Reason codes (`signals`) are on stop/clarify/pause results and in a server log line (codes only). Prompt rewritten to the same contextual policy and to ignore TechBridge's own window in a captured desktop.
+2. **Compact companion:** requests 340x420. Default: short instruction, I'm done, I'm stuck, Repeat, Talk, Show me (annotated screenshot on request), compact sharing indicator + Stop. Typing, auto read-aloud, Finish and Back are under "More".
+3. **Desktop navigation:** a "What do you want to share?" explainer (window recommended; entire screen for Start menu/taskbar/switching, with the extra-exposure warning) before the browser picker, which still makes the choice. The bar says what is shared (screen, window or tab).
+4. **Simpler Privacy Shield:** one consent per sharing session (reset on stop, restart, new session, or a changed share target), automatic local preparation, a single Send button, optional "Cover private areas". Each new frame starts with NO masks.
+5. **Results.** Vitest 219+; Playwright 34 (synthetic everything; the tests drive Chrome's real Document PiP because a stub cannot replace that property). Live Gemini on synthetic desktop screens: Notepad from the desktop, Settings from the Start menu, a website from the address bar and the Text size step with the companion visible on screen were all coached with sensible targets; a sign-in screen paused; the fake support pop-up and "what is my bank password" stopped. Window size: automation cannot confirm Chrome honors 340x420 (screenshots use a 340x420 viewport); the student's own run should confirm.
+6. **Not verified:** the student's real non-personal walk-through after these changes (desktop → open app → switch apps → several steps) with the real picker; Edge; real mic/speakers; whether false stops are gone on real Windows screens (only synthetic screens tested live).
+Correction: earlier notes said companion screenshots came from a normal popup; they were Chrome's real Document PiP window (the stub assignment is ignored by the browser).
+
+---
+
+# Companion Mode + Visual Spotlight (2026-12-14)
+**Stable fallback:** tag `stable-pre-companion` (= commit e69b3a0, before this work).
+- **Floating companion** (Document Picture-in-Picture, Chrome/Edge desktop): `components/companion.tsx`, opened from the workspace. It is a portal of the SAME React session (same history, hints, practice, card): instruction in large text, I'm done, I'm stuck, Repeat / Stop reading, Ask, sharing status + Stop sharing, Finish. Main page stays as the fallback; the button is hidden if the browser has no Document PiP.
+- **No tab switching:** "I'm done" grabs a frame from the existing local stream and the Privacy Shield (masks, preview, both consents) opens INSIDE the companion. Nothing is sent until the learner presses Send.
+- **Share hardening** (`lib/use-screen-share.ts`): late permission answers after the session ended are discarded and their tracks stopped (epoch guard, was the known race); `selfBrowserSurface: 'exclude'` hides the TechBridge tab from Chrome's picker; sharing TechBridge itself is detected from the track label and explained once; an unchanged frame ("stale") and a changed share target get a note in the review step; stopped streams are handled. The UI explains tab vs window vs screen and recommends the window of the program being learned.
+- **Spoken coaching:** optional "Read each new instruction aloud automatically" (once per new instruction, previous speech cancelled first), Repeat and Stop reading in both views.
+- **Push-to-talk (P1):** `components/voice-button.tsx`; one phrase per press, never always-on, microphone and external speech-service disclosure, commands (done / stuck / repeat), questions are shown to the learner and sent only on confirm. Buttons and typing remain.
+- **Visual spotlight:** Gemini's existing response gains an optional `target` ([ymin, xmin, ymax, xmax] on 0..1000, same single call). `lib/spotlight.ts` validates bounds, ordering, size; it is dropped unless a real screenshot was sent and status is next_action; never on stop/unsure/clarify. The client draws it (yellow outline, dimming, labelled arrow, Hide/Show toggle) only on the screenshot that answer was made for, only while the step is pending, and never if it overlaps a covered area. Labelled AI-estimated.
+- **Tests:** Vitest 214; Playwright 30 (synthetic canvas screen, fake PiP popup, fake speech, mocked endpoints: companion shared state + in-companion privacy review, no extra picker, race, self-capture, stale frame, auto-read once with cancel, push-to-talk, spotlight placement at 800x600, 1920x1080 and 600x1000, hide on covered area/stale). Live Gemini produced a correct Wi-Fi box in the screenshots `gate-c-14..17`.
+- **Verified for real:** Chrome's real `documentPictureInPicture` opens the companion with the live state (`scripts/pip-check.mjs`, synthetic content, mocked API). Automation cannot screenshot a real PiP window, so `gate-c-15..17` render the same component in a normal popup.
+- **NOT verified:** a real shared non-personal application window end to end (needs the student's explicit go-ahead and choice of window), Edge, real microphone and speakers, calling `getDisplayMedia` from the PiP window (falls back to a message), older-adult usability, Spotlight accuracy beyond a handful of synthetic screens (the model's box can be off; it is labelled as a guess).
+- Rule kept: automated tests and scripts never share or send the real desktop.
+
+---
+
+# Accessibility enhancement: Share my screen + Read aloud (2026-12-14)
+- **Share my screen** (home and workspace): `getDisplayMedia()` via `lib/use-screen-share.ts`. The stream stays in the browser (no recording, no upload, no WebRTC). One still frame is drawn to a canvas only when asked, then goes through the existing Privacy Shield (masks, preview, two consents) and the unchanged `/api/coach` pipeline.
+- "I did it" while sharing captures a fresh frame automatically (Privacy Shield opens with it; no second browser dialog). The learner still checks and confirms before anything is sent.
+- Red sharing indicator with a large **Stop sharing** is always visible while sharing. All tracks are stopped on Stop, on New session, on Finish, on unmount, and the browser's own "stop sharing" is detected.
+- Unsupported browser: button disabled; denied/cancelled/ended sharing: plain-language message. Manual upload and paste are unchanged.
+- **Read aloud** (browser speech synthesis): Read aloud / Stop reading / Repeat on each instruction; written text stays; hidden if speech is unsupported.
+- Verification: `e2e/screen-share.spec.ts` (6 tests) uses a canvas stub for `getDisplayMedia` and `speechSynthesis`. The real Chrome picker was reached once (real `getDisplayMedia` works in Chrome on this PC) but not as a repeatable test; a manual check by the student with the real picker and real speakers is still needed. Edge not tested.
+- Known limit: a shared full screen can show private windows. The Privacy Shield mask boxes are the control; sharing a single window is safer and the UI says what is shared stays local.
+- Process note: during one verification run I let Chrome auto-select the real screen, which captured the owner's actual desktop and sent that frame to live Gemini before I noticed. The three screenshots were deleted and never committed; the screenshot script now uses a synthetic stream only.
+
+---
+
+# Final corrections after ChatGPT review (2026-12-14)
+1. Original goal: `goal` (first question of the session) is sent with every request next to the latest message and history; screened for risk; used in the prompt.
+2. Labels: "Verified instruction" only for a live guide whose step AND source are verified. Sample-mode or draft steps show "Sample or draft instruction · not verified" (also on the card).
+3. A curated (verified) step is used only with real screenshot evidence (image, or a labelled sample in sample mode), `status = next_action` and `match = clear`; otherwise the AI-labelled adaptive text or a clarification is shown.
+4. Tests restored: axe on home, workspace, shield, confirm, card and stop screens; keyboard-only; 375px mobile overflow and touch targets (`e2e/accessibility.spec.ts`).
+5. Skill card: repeated instructions (case/punctuation-insensitive) appear once and move to "confirmed" if the user ever confirmed them. Prompt now forbids repeating a done step. Print emulation of the live card fits one Letter page. A paper print is still the student's check.
+6. Sensitive-information warning on the home screen (prominent), under the follow-up box, and in the Privacy Shield.
+7. Final screenshots: `docs/screenshots/gate-c-1..9` (live Gemini, synthetic screens; #9 is the print view).
+Regression: tsc, lint, build, Vitest and Playwright results are in the PR description.
+
+---
+
+# Handoff — Product revamp (2026-12-14), branch `gate-c/windows-gemini`
+
+**Status: the wizard is replaced by a natural-language coach with two paths. Everything below was run on the final code.**
+
+## What changed
+- Home: one large question box plus optional screenshot (upload/paste), device Detect/Windows/iPhone. No goal list.
+- **Verified path:** the model may propose a curated step; the unchanged deterministic gate (`lib/coach.ts`) decides whether it is shown. Shown with "Verified instruction".
+- **Adaptive path** (`lib/adaptive.ts`, `POST /api/coach`): Gemini writes goal understanding, what it sees, ONE next action, where to look, why, hint, or a clarifying question. Always labelled "AI-generated guidance, not independently verified". Risk first: model risk flags, sensitive screens, or unsafe model-written text (passwords, payments, remote access, installs, links, phone numbers) become a static STOP that never echoes model text; the model can never certify a screen safe.
+- Workspace: screenshot panel, coaching panel, "I did it" / "I am stuck", follow-up question, replace screenshot, step history, Finish. A step is never assumed done; pending steps are sent to the model as "unsure".
+- Practice uses the steps the user confirmed. Skill card is built from the session: "Steps you did" (confirmed) vs "Also suggested (not confirmed)"; printable.
+- Design decision: adaptive call uses `thinkingBudget: 0` (20-30 s otherwise). Sessions are client-side only; the earlier sessionStorage resume was dropped.
+
+## Test results (final code)
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` / `npm run lint` / `npm run build` | pass |
+| `npx vitest run` | **204 passed** (new: adaptive, session, /api/coach) |
+| `npx playwright test` | **8 passed** (new home/sample/stop spec + redaction). The old wizard e2e specs, including the axe and mobile checks, were deleted with the wizard and are NOT yet replaced |
+
+## Live Gemini results (gemini-3.8-flash, synthetic screenshots, real calls, one run each, latency 3-14 s and variable)
+Verified guide for "I can't read the small words" (Windows accessibility screen); adaptive guidance for Wi-Fi, print-one-page and attach-a-photo screens it has no curated content for, two consecutive Wi-Fi steps without repeating the done one; clarification when the screenshot lacked the toolbar; STOP for the fake support pop-up and for "what is my bank password". Screenshots: `docs/screenshots/gate-c-*.png`. This is a small demonstration, NOT an accuracy evaluation. The comparative evaluation has not been run.
+
+## Limits
+Adaptive text is AI-written and unverified; only the safety screens are deterministic. Synthetic images only; no real-user test. Accessibility of the new UI (axe, mobile) not re-tested. The old `/api/analyze` route still exists server-side. iPhone steps are still drafts. Fixture/sample mode is a labelled simulation and needs a sample screen.
+
+## Needs the student
+Real Windows screenshots for evaluation; the blank "who confirmed" lines in `docs/AI_USAGE.md` and D24; paper print check of the skill card; review, then decide on merge.
+
+---
+
+# Handoff — Gate C (2026-12-13), branch `gate-c/windows-gemini`
+
+**Status: C2 (Windows tasks ready for manual verification). C1 (first live Gemini inference) has NOT happened: no API key is configured yet.**
+Gate B's handoff follows, unchanged.
+
+## Test results (Windows 11, Node 24.19, Chrome), run after the last code change
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | pass |
+| `npm run lint` | pass |
+| `npm test` | **178 passed** |
+| `npm run build` | pass |
+| `npx playwright test` | **22 passed** (includes Windows flow, pop-up stop, stale result, clipboard paste, axe, mobile) |
+| `npm run smoke` / `npm run eval` | not run: no live provider configured |
+
+## What the reviewer should look at
+1. `lib/coach.ts`: platform gate, `popup-check` path, the no-steps screening (D27), final gate order.
+2. `lib/vision/prompt.ts`: what the model is told and how screenshot text is treated as untrusted.
+3. `lib/evaluation.ts` + `scripts/make-cases.mjs`: expected outcomes, blinded scoring.
+4. `app/page.tsx`: epoch/abort guard for stale results.
+Known limits: 0 steps verified; Microsoft source URLs came from a web search and need the student's review; fixture mode is a simulation; localhost checks are not authentication; Gemini terms say 18+ and the authorization is the student's statement (D24).
+
+## Needs the student
+1. Create the Gemini key and add it to `.env.local` yourself (never in chat or git).
+2. Verify the Windows steps and capture the 8 screenshots: `docs/WINDOWS_VERIFICATION_CHECKLIST.md`.
+3. Fill the blank "who confirmed" lines in `docs/AI_USAGE.md` and D24.
+
+---
+
 # Handoff — Gate B (2026-12-13)
 
 *Gate A's handoff is preserved unchanged below.*

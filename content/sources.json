@@ -4,27 +4,63 @@
     "title": "Make text easier to read on iPhone (Apple Support)",
     "url": "https://support.apple.com/guide/iphone/make-text-easier-to-read-iph3c076905a/ios",
     "reviewedDate": null,
-    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10. Record access date and iOS version after reading."
+    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10. Record access date and iOS version after reading.",
+    "platform": "ios"
   },
   {
     "id": "apple-display-settings",
     "title": "Adjust iPhone display and text settings (Apple Support)",
     "url": "https://support.apple.com/en-ie/guide/iphone/iphd6804774e/ios",
     "reviewedDate": null,
-    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10."
+    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10.",
+    "platform": "ios"
   },
   {
     "id": "apple-brightness-dark-mode",
     "title": "Adjust screen brightness and color balance on iPhone (Apple Support)",
     "url": "https://support.apple.com/guide/iphone/adjust-screen-brightness-color-balance-iph60ba71065/27/ios/27",
     "reviewedDate": null,
-    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10."
+    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10.",
+    "platform": "ios"
   },
   {
     "id": "apple-flashlight",
     "title": "Use the flashlight on iPhone (Apple Support)",
     "url": "https://support.apple.com/en-us/105001",
     "reviewedDate": null,
-    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10."
+    "versionNotes": "NOT YET REVIEWED by the student. URL from TECHBRIDGE_MVP.md section 10.",
+    "platform": "ios"
+  },
+  {
+    "id": "ms-text-size",
+    "platform": "windows",
+    "title": "Make text and apps bigger (Microsoft Support)",
+    "url": "https://support.microsoft.com/en-us/accessibility/windows/make-text-and-apps-bigger",
+    "reviewedDate": "2026-12-14",
+    "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
+  },
+  {
+    "id": "ms-mouse-pointer",
+    "platform": "windows",
+    "title": "Change mouse settings (Microsoft Support)",
+    "url": "https://support.microsoft.com/en-us/windows/hardware/input-devices/change-mouse-settings",
+    "reviewedDate": "2026-12-14",
+    "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
+  },
+  {
+    "id": "ms-magnifier",
+    "platform": "windows",
+    "title": "Chapter 1: Introducing Magnifier (Microsoft Support)",
+    "url": "https://support.microsoft.com/en-us/accessibility/windows/magnifier/chapter-1-introducing-magnifier",
+    "reviewedDate": "2026-12-14",
+    "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
+  },
+  {
+    "id": "ms-tech-support-scams",
+    "platform": "windows",
+    "title": "Protect yourself from online scams and attacks (Microsoft Support)",
+    "url": "https://support.microsoft.com/en-us/support/protect-yourself-from-online-scams-and-attacks",
+    "reviewedDate": "2026-12-14",
+    "versionNotes": "NOT YET REVIEWED by the student. URL found by a web search on 2026-12-13; the student must open it, check it matches the steps, and record the date and Windows version."
   }
 ]

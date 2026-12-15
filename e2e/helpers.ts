@@ -25,23 +25,31 @@ export function withExifOrientation(jpeg: Buffer, value: number): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), seg, jpeg.subarray(2)]);
 }
 
-export async function startSession(page: Page, goalLabel = 'Make text bigger') {
+export async function startSession(page: Page) {
   await page.goto('/');
-  await page.getByLabel(goalLabel).check();
-  await page.getByRole('button', { name: 'Continue to screenshot' }).click();
+  await page.getByRole('button', { name: /Add a screenshot/ }).click();
   await expect(page.getByRole('heading', { name: 'Privacy Shield' })).toBeVisible();
+}
+
+/** Home → ask → attach a labeled sample screen (sample mode) → send. */
+export async function askWithSample(page: Page, question: string, platform: 'Windows' | 'iPhone', sampleLabel: string) {
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Device' }).getByText(platform, { exact: false }).click();
+  await page.getByPlaceholder(/What would you like to do/).fill(question);
+  await page.getByRole('button', { name: /Add a screenshot/ }).click();
+  await chooseSampleAndAnalyze(page, sampleLabel);
+  await page.getByRole('button', { name: 'Get help' }).click();
 }
 
 export async function chooseSampleAndAnalyze(page: Page, sampleLabel: string) {
   await page.getByRole('button', { name: sampleLabel }).first().click();
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
-  await page.getByLabel(/I have permission/).check();
-  await page.getByLabel(/shows no passwords/).check();
-  await page.getByRole('button', { name: 'Analyze this screen' }).click();
+  await approve(page);
+  await page.getByRole('button', { name: /Use this screenshot|Send this screenshot/ }).click();
 }
 
 /** RGB of one pixel in the previewed (sanitized) image, with normalized coords. */
 export async function previewPixel(page: Page, fx: number, fy: number): Promise<{ rgb: number[]; w: number; h: number }> {
+  await page.locator('img[alt^="The exact"]').waitFor({ timeout: 20_000 });
   return page.evaluate(async ({ fx, fy }) => {
     const img = document.querySelector<HTMLImageElement>('img[alt^="The exact"]')!;
     await img.decode();
@@ -53,6 +61,8 @@ export async function previewPixel(page: Page, fx: number, fy: number): Promise<
 }
 
 export async function addMask(page: Page, left: number, top: number, width: number, height: number) {
+  const cover = page.getByRole('button', { name: 'Cover private areas' });
+  if ((await cover.getAttribute('aria-expanded')) === 'false') await cover.click();
   await page.getByLabel('left (%)', { exact: false }).fill(String(left));
   await page.getByLabel('top (%)').fill(String(top));
   await page.getByLabel('width (%)').fill(String(width));
@@ -62,11 +72,35 @@ export async function addMask(page: Page, left: number, top: number, width: numb
 
 export const near = (rgb: number[], target: number[], tol = 40) => rgb.every((v, i) => Math.abs(v - target[i]!) <= tol);
 
-/** Click "Create sanitized preview" and wait until the preview image is really there. */
+/** The sanitized picture is prepared automatically; wait until it is really there. */
 export async function createPreview(page: Page) {
-  await page.getByRole('button', { name: /Create sanitized preview/ }).click();
   const t0 = Date.now();
   await expect(page.getByAltText(/exact sanitized image/)).toBeVisible({ timeout: 20_000 });
   const ms = Date.now() - t0;
   if (ms > 2000) console.log(`note: preview took ${ms} ms`);
+}
+
+/** Wait for the automatic preview, then give the ONE-TIME consent if it is being asked for. */
+export async function approve(p: Page) {
+  await createPreview(p);
+  const cb = p.getByLabel(/I understand this picture will be sent/);
+  if (await cb.count()) await cb.check();
+}
+
+/** "Share my screen" → choose "one window" in TechBridge's explainer (the browser's own picker is stubbed in tests). */
+export async function shareWindow(p: Page) {
+  await p.getByRole('button', { name: 'Share my screen' }).first().click();
+  await p.getByRole('button', { name: 'Share one window' }).click();
+}
+
+/** Finish the session: finish → practice (no hints) → confirm. */
+export async function finishToConfirm(page: Page) {
+  await page.getByRole('button', { name: 'Finish session' }).click();
+  const practice = page.getByRole('button', { name: /^Practice (now|anyway)$/ });
+  if (await practice.isVisible().catch(() => false) || await practice.waitFor({ timeout: 5000 }).then(() => true).catch(() => false)) { await expect(practice).toBeEnabled({ timeout: 20_000 }); await practice.click(); }
+  for (let i = 0; i < 6; i++) {
+    const done = page.getByRole('button', { name: /I finished (this|the last) step/ });
+    if (!(await done.isVisible())) break;
+    await done.click();
+  }
 }

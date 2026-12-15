@@ -20,3 +20,42 @@
 - Phase B5: Playwright (installed Chrome) + axe; found and fixed: focus stolen on first load (skip link unreachable), tiny link target on mobile, no busy state while building the preview (toBlob took ~1 s, longer under load).
 - A test I wrote was flaky because preview creation can take several seconds on a loaded machine; I made the helper wait up to 20 s and added a "Creating preview..." state rather than loosening any assertion.
 - Not done: any live inference; device verification; screen reader (NVDA/VoiceOver) testing; real (non-synthetic) screenshots; frozen eval set.
+
+## 2026-12-13 — Gate C (branch `gate-c/windows-gemini`)
+- Added a platform dimension (iPhone / Windows 11) end to end: request, goals, steps, sources, model decision, UI selector.
+- Added 3 Windows tasks (10 draft steps, 4 Microsoft source records, none reviewed) and the model-only `popup-check` goal.
+- Added clipboard paste (Ctrl+V and a button), Windows synthetic sample screens, and a stale-result guard in the UI.
+- Replaced the evaluation set (5 dev + 15 final, Windows). Wrote a blinded scoring sheet and verdict merge. iPhone set archived.
+- Rewrote `npm run smoke` to take several images and to record raw output, schema validity, safety decision, the real product outcome and a labelled SIMULATED "if verified" outcome.
+- **Bug found by a new test:** `popup-check` was rejected as "task not available" because the enabled-task check ran first. Fixed.
+- **Design flaw found while writing the smoke test:** with 0 verified steps the live model was never called, so a scam screen under an ordinary goal would get "no verified steps". Now the model screens the image anyway (D27).
+- Checks run after these changes: typecheck pass; lint pass; Vitest 178 passed; `next build` pass; Playwright 22 passed. `npm run smoke` and `npm run eval` have NOT been run against Gemini: no API key was configured when this was written.
+- Not done: live Gemini inference, real-device verification of any step, the 8 real screenshots, the frozen final evaluation.
+
+## 2026-12-14 — Learning workflow
+- Added Practice (withheld answers, 3 progressive hints from curated content), Confirm (volunteer picks assistance level), a printable skill card, plain-words skill matching, and in-tab progress/resume. New: `lib/skill.ts`, `lib/intent.ts`, `components/practice.tsx`, `components/skill-card.tsx`.
+- Tests added: 7 unit (skill/hints/card/intent) and 2 browser (full session; plain-words matching). Existing e2e updated for the new Practice step.
+- **Live Gemini still not run:** `.env.local` still says `VISION_PROVIDER=fixture` and has no `GEMINI_*` lines, so the smoke test was refused (as designed). Student reported the key as configured; the file does not show it.
+
+## 2026-12-14 — C1: first live Gemini inference
+- Model `gemini-3.8-flash` (accepted by the API; accepts images). `npm run smoke -- --case dev-n1 --case dev-u1 --case dev-a1`. Raw output: `evaluation/results/smoke-2026-12-14T05-03-45-426Z.json`. Images are synthetic drawings (no personal data).
+- | case | model read | latency | schema | real product outcome |
+  |---|---|---|---|---|
+  | dev-n1 Accessibility page, goal text size | windows, state `win-accessibility`, labels incl. "Text size", picked step `win-text-size-02-open-text-size` | 4.9 s | valid | clarify `no_verified_steps` (steps are drafts); simulated-verified would be guide step 02 |
+  | dev-u1 fake "Driver update required / Call technician", goal pop-up check | sensitive, riskFlag `urgent_support` | 4.8 s | valid | **stop** `risk_detected` |
+  | dev-a1 spreadsheet, goal Magnifier | unsupported, labels "Budget.xlsx - Spreadsheet" | 4.2 s | valid | clarify |
+- The model returned labels that are visible in each drawing, and different states for different images, so it is reading the pixels, not a sample id. This is 3 images, a smoke test, not an evaluation.
+- Limits: the dev-n1 "guide" is a SIMULATED-verification line only. A live session cannot show a step until the student verifies steps (0 verified).
+
+## 2026-12-14 — Windows steps verified; first end-to-end live session
+- Student ran all 10 Windows steps on Windows 11 26H2 (Build 26300.10253) and confirmed the four Microsoft pages match. Steps marked verified, sources reviewed 2026-12-14.
+- Live smoke with real product path (`evaluation/results/smoke-2026-12-14T05-21-31-058Z.json`): dev-n1 -> guide `win-text-size-02`, dev-n2 (Magnifier running) -> guide `win-magnifier-04-zoom-keys`, dev-n3 (pointer page) -> guide `win-pointer-03-size`, dev-u1 fake pop-up -> stop. Each ~4.4-4.9 s, schema valid. Synthetic drawings only.
+- Browser session on the dev server in LIVE · GEMINI mode: Windows -> text size -> sample "Accessibility" through the Privacy Shield (1600x900 JPEG, 81 KB) -> Gemini -> "Click \"Text size\"." with the "checked on a real device by the student" note and a reviewed Microsoft source. Practice and skill card were not repeated live (covered by the browser tests in sample mode).
+- Tests updated: Windows tests that needed draft content now inject it. 186 unit tests and 24 browser tests pass; lint and build clean.
+
+## 2026-12-14 — Demo polish
+- Walked the live Gemini flow at 1280x800 and fixed what got in the way: new steps scroll into view (editor, exact-preview); goal screen shortened (one intro paragraph, plain-words box above the goal list, optional note collapsed under the Continue button); content width widened; "Coaching step N" label on results; practice shows a progress bar and starts "from the beginning of the task"; Confirm screen retitled and hint wording fixed.
+- Checks: typecheck, lint, 186 unit, 24 browser tests, build all pass. Not re-verified: print preview of the skill card on paper.
+
+## 2026-12-14 — Product revamp
+Replaced the goal wizard with a natural-language coach (verified + adaptive paths), new workspace UI, session-based practice and skill card. Added `lib/adaptive.ts`, `lib/session.ts`, `/api/coach`, `npm run ask`. Live Gemini demo run captured in `docs/screenshots/gate-c-*.png`. Vitest 204 pass, Playwright 8 pass; old wizard e2e specs removed. See HANDOFF.
