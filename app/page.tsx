@@ -58,6 +58,16 @@ export default function Home() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [hintShown, setHintShown] = useState<Record<number, boolean>>({});
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeOk, setCodeOk] = useState(true);
+  const [codeError, setCodeError] = useState('');
+  const authHeaders = (): Record<string, string> => (needsCode ? { 'x-access-code': code } : {});
+  async function unlock() {
+    setCodeError('');
+    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'x-access-code': code } }).catch(() => null);
+    if (r?.ok) { sessionStorage.setItem('tb-code', code); setCodeOk(true); } else setCodeError('That code did not work.');
+  }
   const [lesson, setLesson] = useState<LessonResult | null>(null);
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonTok = useRef(0);
@@ -92,7 +102,7 @@ export default function Home() {
   const canSpeak = useSyncExternalStore(() => () => undefined, () => speechSupported(), () => false);
 
   useEffect(() => {
-    fetch('/api/mode').then((r) => r.json()).then((d: { mode: UiMode }) => setMode(d.mode)).catch(() => setMode('unavailable'));
+    fetch('/api/mode').then((r) => r.json()).then((d: { mode: UiMode; needsCode?: boolean }) => { setMode(d.mode); if (d.needsCode) { setNeedsCode(true); setCode(sessionStorage.getItem('tb-code') ?? ''); setCodeOk(!!sessionStorage.getItem('tb-code')); } }).catch(() => setMode('unavailable'));
   }, []);
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
@@ -204,7 +214,7 @@ export default function Home() {
     const errMode = mode === 'local' || mode === 'gemini' ? mode : 'fixture';
     let r: CoachResult;
     try {
-      const res = await fetch('/api/coach', { method: 'POST', body: fd, signal: ctl.signal });
+      const res = await fetch('/api/coach', { method: 'POST', headers: authHeaders(), body: fd, signal: ctl.signal });
       const data = (await res.json()) as CoachResult | { kind: 'invalid'; message: string };
       r = data.kind === 'invalid' ? { kind: 'error', mode: errMode, message: data.message } : data;
     } catch {
@@ -245,7 +255,7 @@ export default function Home() {
     setView('choice'); setLesson(null); setLessonLoading(true);
     const tok = ++lessonTok.current;
     const body = { goal: (turns[0]?.ask ?? title).slice(0, 500), context: contextFor(turns), steps: items.map((x) => x.answer.slice(0, 260)) };
-    fetch('/api/lesson', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    fetch('/api/lesson', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) })
       .then((r) => r.json())
       .then((d: LessonResult | { kind: 'invalid' }) => { if (tok === lessonTok.current) setLesson(d.kind === 'lesson' ? d : null); })
       .catch(() => { if (tok === lessonTok.current) setLesson(null); })
@@ -300,7 +310,20 @@ export default function Home() {
           {view === 'home' && 'Home. Ask for help with a technology task.'}{view === 'workspace' && (busy ? 'Looking at your screen' : 'Coaching result ready')}{view === 'choice' && 'You finished. Choose what to do next'}{view === 'practice' && 'Practice'}{view === 'confirm' && 'Confirm how it went'}{view === 'card' && 'Your skill card'}
         </div>
 
-        {view === 'home' && (
+        {needsCode && !codeOk && (
+          <section aria-labelledby="code-h" className="surface mx-auto mt-10 max-w-md space-y-3 p-6">
+            <h1 id="code-h" className="text-2xl font-bold">Enter the access code</h1>
+            <p className="text-muted">This site is private. Enter the code you were given to use live coaching.</p>
+            <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void unlock(); }}>
+              <label htmlFor="code" className="sr-only">Access code</label>
+              <input id="code" type="password" autoComplete="off" className="field min-w-0 flex-1" value={code} onChange={(e) => setCode(e.target.value)} />
+              <button type="submit" className="btn btn-primary">Continue</button>
+            </form>
+            {codeError && <p role="alert" className="text-stop">{codeError}</p>}
+          </section>
+        )}
+
+        {(!needsCode || codeOk) && view === 'home' && (
           <section aria-labelledby="hero-h" className="mx-auto max-w-3xl pt-6 text-center sm:pt-12">
             <h1 id="hero-h" className="text-4xl font-bold leading-tight tracking-tight text-brand-dark sm:text-6xl">Learn it once.<br />Do it yourself next time.</h1>
             <p className="mx-auto mt-5 max-w-2xl text-xl text-muted">Tell TechBridge what you are trying to do and show it your screen. It guides you one small step at a time, then helps you practice until you can do it on your own.</p>

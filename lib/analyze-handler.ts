@@ -1,4 +1,5 @@
 import { runCoach } from './coach';
+import { timingSafeEqual } from 'node:crypto';
 import { hostnameOf, isLoopbackHost, readVisionConfig, type VisionConfig } from './config';
 import { LIMITS, requestFieldsSchema } from './contracts';
 import { ImageError, inspectImage } from './image';
@@ -30,10 +31,21 @@ const defaultLiveLimiter = createRateLimiter(20, 60_000);
  * loopback Host with a same-origin browser request; (3) fixture mode on a non-loopback host needs ALLOWED_HOSTS.
  * Returns an error message, or null when allowed.
  */
+/** True when the request carries the deployment's access code (constant-time compare). Always true when no code is configured. */
+export function codeOk(req: Request, config: Extract<VisionConfig, { ok: true }>): boolean {
+  const want = 'accessCode' in config ? config.accessCode : undefined;
+  if (!want) return true;
+  const got = req.headers.get('x-access-code') ?? '';
+  const a = Buffer.from(got), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function accessDenied(req: Request, config: Extract<VisionConfig, { ok: true }>): string | null {
   const host = req.headers.get('host') ?? new URL(req.url).host;
   const live = config.provider !== 'fixture';
-  const hostOk = isLoopbackHost(host) || (!live && config.extraHosts.includes(hostnameOf(host)));
+  if (!codeOk(req, config)) return 'Access code required.';
+  const protectedHosts = 'extraHosts' in config && config.extraHosts ? config.extraHosts : [];
+  const hostOk = isLoopbackHost(host) || (!live && config.extraHosts.includes(hostnameOf(host))) || (live && 'accessCode' in config && !!config.accessCode && protectedHosts.includes(hostnameOf(host)));
   if (!hostOk) return 'This host is not allowed.';
   const origin = req.headers.get('origin');
   if (origin) {
