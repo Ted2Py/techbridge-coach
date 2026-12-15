@@ -52,7 +52,7 @@ export function Companion(p: CompanionProps) {
             <button type="button" className="btn min-h-10 border-stop! bg-stop! px-3 text-sm text-white!" onClick={p.onStopShare}>Stop</button>
           </div>
         )
-        : <div className="rounded-xl bg-note-soft p-2 text-sm"><p>{p.shareMessage || 'Not sharing your screen.'}</p><button type="button" className="btn mt-1 min-h-10 px-3 text-sm" onClick={p.onShare}>Share my screen</button></div>}
+        : <div className="flex flex-col items-center gap-2 rounded-xl bg-note-soft p-3 text-center text-sm"><p>{p.shareMessage || 'Not sharing your screen.'}</p><button type="button" className="btn min-h-10 px-4 text-sm" onClick={p.onShare}>Share my screen</button></div>}
 
       {p.busy && <p role="status" className="rounded-xl bg-brand-soft p-3 text-lg font-bold">Looking at your screen…</p>}
 

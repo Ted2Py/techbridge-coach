@@ -71,7 +71,7 @@ export function PrivacyShield({
       const m = maskFromCorners(drag.x0, drag.y0, drag.x1, drag.y1);
       if (m) { const p = maskToPixels(m, dims.w, dims.h); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(p.x, p.y, p.w, p.h); g.strokeStyle = '#ffd400'; g.lineWidth = 3; g.strokeRect(p.x, p.y, p.w, p.h); }
     }
-  }, [source, masks, drag]);
+  }, [source, masks, drag, showCover]);  // the canvas only exists once opened: draw it the moment it appears
 
   function load(next: Source, id?: SampleId) {
     dropPreview(); setMasks([]); setError(''); setSampleId(id); setSource(next); setSrcId((n) => n + 1); // a NEW picture never inherits the previous picture's covered areas

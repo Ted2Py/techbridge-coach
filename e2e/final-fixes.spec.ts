@@ -92,3 +92,14 @@ test('reusable guide card and one-time tasks may skip practice', async ({ page }
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Learn it once/ })).toBeVisible();
 });
+
+test('Cover private areas shows the picture immediately, without clicking it', async ({ page }) => {
+  await setup(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add a screenshot' }).click();
+  await page.locator('[role=dialog] input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: await makePng() });
+  await createPreview(page);
+  await page.getByRole('button', { name: 'Cover private areas' }).click();
+  const drawn = await page.locator('canvas[role=img]').evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) return true; return false; });
+  expect(drawn).toBe(true);
+});

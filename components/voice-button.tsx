@@ -38,10 +38,10 @@ export function VoiceButton({ onCommand, textOnly = false }: { onCommand: (c: Vo
   function cancel() { rec.current?.stop(); setListening(false); setHeard(''); setOpen(false); }
 
   return (
-    <div className="space-y-2">
-      <button type="button" className="btn min-h-10 px-3 text-sm" aria-expanded={open} onClick={() => (open ? cancel() : setOpen(true))}><span aria-hidden="true">🎤</span> Talk</button>
+    <div className={textOnly ? 'contents' : 'space-y-2'}>
+      <button type="button" className={textOnly ? 'btn' : 'btn min-h-10 px-3 text-sm'} aria-expanded={open} onClick={() => (open ? cancel() : setOpen(true))}><span aria-hidden="true">🎤</span> Talk</button>
       {open && (
-        <div className="rounded-xl border border-line bg-white p-3 text-sm" role="group" aria-label="Talk to TechBridge">
+        <div className={`rounded-xl border border-line bg-white p-3 text-sm ${textOnly ? 'w-full basis-full text-left' : ''}`} role="group" aria-label="Talk to TechBridge">
           <p>This uses your microphone only while you talk, one phrase at a time. In Chrome and Edge the browser sends your voice to its own online speech service (Google or Microsoft). TechBridge does not record or keep it. {textOnly ? <>Say what you would like to do. It will appear in the question box so you can read and change it before anything is sent.</> : <>You can say <em>I&apos;m done</em>, <em>I&apos;m stuck</em>, <em>Repeat</em>, or ask a question.</>}</p>
           {!heard && <button type="button" className="btn btn-primary mt-2 min-h-10" disabled={listening} onClick={start}>{listening ? 'Listening…' : 'Start listening'}</button>}
           {heard && (

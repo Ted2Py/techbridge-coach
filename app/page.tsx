@@ -315,7 +315,7 @@ export default function Home() {
                 placeholder="What would you like to do? For example: “I can’t read the small words on my screen.”"
                 className="w-full resize-none rounded-2xl border-0 bg-transparent p-2 text-xl placeholder:text-muted focus:outline-none"
               />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <div className="mt-2 space-y-4 border-t border-line pt-4">
                 <div className="flex flex-wrap items-center gap-3">
                   {shot ? (
                     <div className="flex items-center gap-2">
@@ -330,6 +330,8 @@ export default function Home() {
                     </>
                   )}
                   <VoiceButton textOnly onCommand={(c) => { if (c.type === 'ask') { setQuestion((q) => (q.trim() ? `${q.trim()} ${c.text}` : c.text).slice(0, 500)); setFormError(''); } }} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div role="group" aria-label="Device" className="inline-flex rounded-xl border-2 border-line bg-paper p-1">
                     {([['auto', 'Detect'], ['windows', 'Windows'], ['ios', 'iPhone']] as const).map(([v, l]) => (
                       <label key={v} className={`min-h-10 cursor-pointer rounded-lg px-3 py-1.5 font-bold has-[:focus-visible]:outline-2 ${platform === v ? 'bg-brand text-white' : 'text-ink'}`}>
@@ -337,8 +339,8 @@ export default function Home() {
                       </label>
                     ))}
                   </div>
+                  <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>Get help</button>
                 </div>
-                <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>Get help</button>
               </div>
               {formError && <p role="alert" className="mt-3 text-stop">{formError}</p>}
             </form>
